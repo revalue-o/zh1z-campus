@@ -50,6 +50,19 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas){
     return frustum.intersectsSphere(bounds)
  }
  const random=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
+ // Per-tab cryptographic session token: evicts half-open zombie connections immediately on mobile Wi-Fi <-> 5G switch
+ // while keeping multiple browser tabs independent.
+ const sessionToken=(()=>{
+    const key='zhyz.sid.v1';
+    try{
+       const existing=sessionStorage.getItem(key);
+       if(existing&&/^[0-9a-f]{32}$/.test(existing))return existing;
+    }catch{}
+    const bytes=crypto.getRandomValues(new Uint8Array(16));
+    const sid=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+    try{sessionStorage.setItem(key,sid)}catch{}
+    return sid
+ })();
  const valid=s=>typeof s==='string'&&/^[a-zA-Z0-9_\u4e00-\u9fff]{1,14}$/.test(s);
  const preview=document.body.dataset.live==='preview',storageKey=preview?'zhyz.uniform.preview':'zhyz.look.v2';
  let saved={};
@@ -62,7 +75,7 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas){
  function applyLook(actor,index,uniform){
     actor.tint(colors[index][1],kits.get(uniform)[1])
  }
- let enabled=!preview&&saved.enabled!==false,ws,id=0,retry=0,attempts=0,unread=0,last='',lastAt=0,lastRtcPose='',lastRtcAt=0,toastTimer,editTimer;
+ let enabled=!preview&&saved.enabled!==false,ws,id=0,retry=0,attempts=0,unread=0,last='',lastAt=0,lastRtcPose='',lastRtcAt=0,lastRxAt=0,probeTimer=0,toastTimer,editTimer;
  let active='look',localTint=-1,localKit=-1,paused=false,rtcEnabledServer=false;
  function applyRemotePose(key,x,y,z,yaw,flags,fromRtc=false){
     const p=people.get(key);
@@ -240,6 +253,8 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas){
     people.clear();muted.clear();id=0;last='';lastRtcPose='';roster();refresh()
  }
  function receive(data){
+    lastRxAt=Date.now();
+    if(probeTimer){clearTimeout(probeTimer);probeTimer=0}
     if(typeof data!=='string'){
        const v=new DataView(data);
        if(v.byteLength>=2&&v.getUint16(0,true)===0){field?.receive(v);return}
@@ -261,6 +276,7 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas){
        if(dirty)refresh();return
     }
     const [op,a,b,c,d,...features]=JSON.parse(data);
+    if(op==='pong')return;
     if(op==='rtc'){rtcMesh.handleSignal(a,b,c);return}
     if(op==='fieldExit'){field?.clear();refresh();return}
     if(op==='ballEvent'){field?.event(a,b,c);return}
@@ -323,7 +339,19 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas){
     }
  }
  function disconnect(){
+    if(probeTimer){clearTimeout(probeTimer);probeTimer=0}
     const old=ws;ws=null;old?.close();clear();status(enabled?'连接中':'单机')
+ }
+ function probeNetworkHandover(){
+    if(!ws||ws.readyState!==1||!id||probeTimer)return;
+    const targetSocket=ws,sentAt=Date.now();
+    if(!send('ping')){disconnect();connect();return}
+    probeTimer=setTimeout(()=>{
+       probeTimer=0;
+       if(ws===targetSocket&&lastRxAt<sentAt){
+          retry=0;attempts=0;disconnect();connect();
+       }
+    },1200)
  }
  function connect(){
     if(preview||!enabled||paused||!walking()||ws||Date.now()<retry)return;
@@ -333,18 +361,21 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas){
     catch{retry=Date.now()+15000;status('单机 · 待重连');return}
     ws=s;s.binaryType='arraybuffer';
     const timer=setTimeout(()=>{if(ws===s&&!id)s.close()},8500);
+    const sidTag='sid:'+sessionToken;
     s.onopen=()=>{
        if(ws!==s)return;
-       if(rtcMesh.supported)send('join',name,color,kit||0,'rtc-v1');
-       else if(kit)send('join',name,color,kit);
-       else send('join',name,color);
+       lastRxAt=Date.now();
+       if(rtcMesh.supported)send('join',name,color,kit||0,'rtc-v1',sidTag);
+       else send('join',name,color,kit||0,sidTag);
     };
     s.onmessage=e=>{if(ws===s)receive(e.data)};
     s.onclose=e=>{
        clearTimeout(timer);if(ws!==s)return;
+       if(probeTimer){clearTimeout(probeTimer);probeTimer=0}
        ws=null;clear();
        const full=e.code===4013;
        if(e.code===4003){enabled=false;status('暂不可加入');return}
+       if(e.code===4000){status('已在重连连接接管');retry=Date.now()+2000;return}
        status(full?'满员 · 单机':'单机 · 待重连');
        retry=Date.now()+(full?20000:Math.min(20000,1200*2**attempts++))+random(600)
     }
@@ -355,6 +386,15 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas){
  };
  window.addEventListener('pagehide',()=>{paused=true;disconnect()});
  window.addEventListener('pageshow',()=>{paused=false});
+ window.addEventListener('online',()=>{retry=0;if(ws)probeNetworkHandover();else connect()});
+ let lastNetType=navigator.connection?.type;
+ navigator.connection?.addEventListener?.('change',()=>{
+    const curType=navigator.connection?.type;
+    if(curType&&lastNetType&&curType!==lastNetType){
+       lastNetType=curType;
+       probeNetworkHandover();
+    }else lastNetType=curType;
+ });
  look();status(preview?'换装':enabled?'连接中':'单机');roster();
  let reconcileTick=0;
  if(!preview)setInterval(()=>{

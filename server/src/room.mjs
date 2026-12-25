@@ -41,9 +41,10 @@ export class CampusRoom {
     this._denyChecking = false;
     this.iceServers = options.iceServers ?? null;
 
-    this.players = new Map(); // ws -> Player
-    this.byUid = new Map();   // uid -> ws
-    this.seen = new Map();    // ws -> Set<ws>
+    this.players = new Map();   // ws -> Player
+    this.byUid = new Map();     // uid -> ws
+    this.bySession = new Map(); // sid -> ws (evicts half-open zombie sockets on mobile network switch)
+    this.seen = new Map();      // ws -> Set<ws>
     this.lastPoseRef = new Map(); // ws -> pose tuple reference
 
     // Reusable scratch buffer for zero-array-allocation binary delta assembly
@@ -390,6 +391,29 @@ export class CampusRoom {
     return [op, data.slice(1)];
   }
 
+  _removePlayer(ws, broadcast = true) {
+    const p = this.players.get(ws);
+    if (!p) return null;
+    this.players.delete(ws);
+    if (this.byUid.get(p.uid) === ws) this.byUid.delete(p.uid);
+    if (p.sid && this.bySession.get(p.sid) === ws) this.bySession.delete(p.sid);
+    this.seen.delete(ws);
+    this.lastPoseRef.delete(ws);
+    for (const other of this.players.values()) {
+      other.rtcDirect.delete(p.uid);
+      other.rtcFallbackDirty.delete(p.uid);
+    }
+    for (const vis of this.seen.values()) {
+      vis.delete(ws);
+    }
+    if (this.pitch) {
+      this.pitch.watchers.delete(ws);
+      if (this.players.size === 0) this.pitch.reset();
+    }
+    if (broadcast) this.broadcastRoster();
+    return p;
+  }
+
   attachConnection(ws, addr) {
     let joined = false;
     let player = null;
@@ -406,18 +430,9 @@ export class CampusRoom {
 
     const cleanup = () => {
       clearTimeout(joinTimer);
-      if (player && this.players.delete(ws)) {
-        this.byUid.delete(player.uid);
-        for (const other of this.players.values()) {
-          other.rtcDirect.delete(player.uid);
-          other.rtcFallbackDirty.delete(player.uid);
-        }
-        if (this.pitch) {
-          this.pitch.watchers.delete(ws);
-          if (this.players.size === 0) this.pitch.reset();
-        }
+      if (player) {
         player = null;
-        this.broadcastRoster();
+        this._removePlayer(ws, true);
       }
     };
 
@@ -427,9 +442,48 @@ export class CampusRoom {
         const now = performance.now() / 1000;
 
         if (!joined) {
-          if (op !== 'join' || (args.length !== 2 && args.length !== 3 && args.length !== 4)) {
+          if (op !== 'join' || args.length < 2 || args.length > 6) {
             throw new Error('Expected join');
           }
+
+          let rtcCapable = false;
+          let sid = '';
+          const lookArgs = [...args];
+          while (lookArgs.length > 2 && typeof lookArgs[lookArgs.length - 1] === 'string') {
+            const tail = lookArgs[lookArgs.length - 1];
+            if (tail === 'rtc-v1') {
+              rtcCapable = true;
+              lookArgs.pop();
+            } else if (/^sid:[0-9a-f]{24,64}$/.test(tail)) {
+              sid = tail.slice(4);
+              lookArgs.pop();
+            } else {
+              break;
+            }
+          }
+          if (lookArgs.length !== 2 && lookArgs.length !== 3) {
+            throw new Error('Invalid join arguments');
+          }
+
+          // Mobile Wi-Fi <-> 5G seamless session takeover:
+          // Evict half-open zombie socket BEFORE checking room capacity or nickname uniqueness,
+          // and rotate UID so peers immediately clear stale character mesh & dead ICE transport!
+          let evictedUid = 0;
+          if (sid) {
+            const staleWs = this.bySession.get(sid);
+            if (staleWs && staleWs !== ws && this.players.has(staleWs)) {
+              const evicted = this._removePlayer(staleWs, false);
+              evictedUid = evicted ? evicted.uid : 0;
+              try {
+                staleWs.close(4000, 'replaced');
+              } catch {}
+              // Force immediate destruction if underlying TCP half-open socket cannot flush FIN
+              setTimeout(() => {
+                try { staleWs.terminate(); } catch {}
+              }, 500).unref?.();
+            }
+          }
+
           if (this.players.size >= this.limit) {
             this.fullAttempts++;
             clearTimeout(joinTimer);
@@ -437,23 +491,18 @@ export class CampusRoom {
             return;
           }
 
-          let rtcCapable = false;
-          let lookArgs = args;
-          if (args[args.length - 1] === 'rtc-v1') {
-            rtcCapable = true;
-            lookArgs = args.slice(0, -1);
-          }
-          if (lookArgs.length !== 2 && lookArgs.length !== 3) {
-            throw new Error('Invalid join arguments');
-          }
-
           const [name, color, kit] = this.appearance(lookArgs[0], lookArgs[1], lookArgs[2]);
           let uid = 0;
+          // Prefer a fresh UID different from evictedUid so remote clients immediately tear down
+          // the stale avatar & dead WebRTC PeerConnection from the old network interface
           for (let i = 1; i <= this.limit; i++) {
-            if (!this.byUid.has(i)) {
+            if (i !== evictedUid && !this.byUid.has(i)) {
               uid = i;
               break;
             }
+          }
+          if (!uid && evictedUid && !this.byUid.has(evictedUid)) {
+            uid = evictedUid;
           }
           if (!uid) {
             this.fullAttempts++;
@@ -467,6 +516,7 @@ export class CampusRoom {
 
           player = {
             uid,
+            sid,
             name,
             color,
             kit,
@@ -491,6 +541,7 @@ export class CampusRoom {
 
           this.players.set(ws, player);
           this.byUid.set(uid, ws);
+          if (sid) this.bySession.set(sid, ws);
 
           // Wake hibernating event loop on first player join
           if (this._running && this._hibernating && this._wakeStep) {
@@ -644,7 +695,9 @@ export class CampusRoom {
             player.reacted = now;
             this.emit(encode('emote', player.uid, args[0]));
           }
-        } else if (op !== 'ping') {
+        } else if (op === 'ping') {
+          this.emit(encode('pong'), [ws]);
+        } else {
           throw new Error(`Unknown command: ${op}`);
         }
       } catch {

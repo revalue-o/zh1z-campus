@@ -314,6 +314,62 @@ async function testWebRtcSignalingAndWsFallback() {
   console.log('PASS WebRTC + WS fallback: signaling relay, mutual P2P suppression, hybrid peer routing, instant WS fallback');
 }
 
+async function testMobileNetworkSwitchReconnect() {
+  const srv = createCampusServer({ host: '127.0.0.1', port: 0, origins: 'http://localhost', football: false });
+  const { port } = await srv.start();
+  const url = `ws://127.0.0.1:${port}/campus/live`;
+
+  const observer = await openClient(url);
+  const wifiSocket = await openClient(url);
+  let cellularSocket = null;
+
+  try {
+    observer.send(encode('join', 'observer', 1));
+    await observer.nextJson('self');
+    await observer.nextJson('list');
+
+    const sid = 'sid:a1b2c3d4e5f60718293a4b5c6d7e8f90';
+    wifiSocket.send(encode('join', '手机同学', 4, 8, 'rtc-v1', sid));
+    const selfWifi = await wifiSocket.nextJson('self');
+    const wifiUid = selfWifi[1];
+    await observer.nextJson('list');
+    await wifiSocket.nextJson('list');
+
+    // Simulate mobile Wi-Fi -> 5G handover: wifiSocket is NOT closed yet (half-open TCP zombie on server!),
+    // while phone opens cellularSocket with the exact same per-tab sid & nickname!
+    let wifiClosedCode = 0;
+    const wifiClosedPromise = new Promise((res) => wifiSocket.once('close', (code) => { wifiClosedCode = code; res(code); }));
+
+    cellularSocket = await openClient(url);
+    cellularSocket.send(encode('join', '手机同学', 4, 8, 'rtc-v1', sid));
+
+    const selfCell = await cellularSocket.nextJson('self');
+    const cellUid = selfCell[1];
+    const listAtObserver = await observer.nextJson('list');
+    const listAtCell = await cellularSocket.nextJson('list');
+    await wifiClosedPromise;
+
+    assert.equal(wifiClosedCode, 4000, 'Stale half-open Wi-Fi socket must be evicted with 4000');
+    assert.notEqual(cellUid, wifiUid, 'Reconnected mobile client must rotate UID so peers drop stale avatar/RTC');
+    assert.equal(listAtObserver[1].length, 2, 'Room must NOT have a duplicate ghost user (still 2 players total)');
+    assert.equal(listAtCell[1].length, 2);
+    const mobileRow = listAtObserver[1].find((r) => r[0] === cellUid);
+    assert.deepEqual(mobileRow, [cellUid, '手机同学', 4], 'Original nickname must be preserved without rename');
+
+    // Also verify fast handover ping -> pong probe
+    cellularSocket.send(encode('ping'));
+    const pong = await cellularSocket.nextJson('pong');
+    assert.deepEqual(pong, ['pong']);
+  } finally {
+    observer.close();
+    wifiSocket.close();
+    cellularSocket?.close();
+    await srv.close();
+  }
+  console.log('PASS mobile network switch: instant zombie eviction, 0 duplicate users, nickname preserved, UID rotated');
+}
+
 await testAppearance();
 await testChatAndModeration();
 await testWebRtcSignalingAndWsFallback();
+await testMobileNetworkSwitchReconnect();
