@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Build (<25MB), Protocol & <1 vCPU Load Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Fetch locked map snapshot tag
+        run: |
+          TAG=$(node -p "require('./assets/map.lock.json').tag")
+          git fetch --depth=1 --no-tags origin "refs/tags/${TAG}:refs/tags/${TAG}" || true
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Cache compressed Meshopt campus model
+        uses: actions/cache@v4
+        with:
+          path: |
+            output/campus.glb.gz
+            output/campus.meshopt.glb
+            output/campus.meshopt.glb.gz
+            output/campus.meshopt.glb.meta.json
+          key: campus-meshopt-v1-${{ hashFiles('assets/map.lock.json', 'frontend/scripts/compress-model.mjs') }}
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build EdgeOne static frontend & verify <25MB limits
+        run: npm run eo:build
+
+      - name: Run unit & WebRTC/WS protocol regression tests
+        run: npm test
+
+      - name: Run 256-client concurrency & <1 vCPU budget benchmark
+        run: npm run test:load

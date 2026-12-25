@@ -1,0 +1,22 @@
+services:
+  zh1z-campus-server:
+    build: .
+    container_name: zh1z-campus-server
+    restart: unless-stopped
+    mem_limit: 192m
+    cpus: 0.75
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=128"
+      # Unix Domain Socket placed inside /opt/1panel/www/run/zh1z-campus (visible inside 1Panel OpenResty as /www/run/zh1z-campus/live.sock)
+      CAMPUS_SOCKET: /sock/live.sock
+      CAMPUS_SOCKET_MODE: "0666"
+      # Allow EdgeOne Pages & custom domains (update CAMPUS_ORIGINS in .env to lock down once domain is finalized)
+      CAMPUS_ORIGINS: "${CAMPUS_ORIGINS:-*}"
+      CAMPUS_LIMIT: "${CAMPUS_LIMIT:-256}"
+      CAMPUS_FOOTBALL: "${CAMPUS_FOOTBALL:-1}"
+      CAMPUS_WORDS: /app/local/words.txt
+      CAMPUS_DENY: /app/local/deny.txt
+    volumes:
+      - /opt/1panel/www/run/zh1z-campus:/sock
+      - ./local:/app/local

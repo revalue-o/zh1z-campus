@@ -1,0 +1,35 @@
+{
+  "name": "zh1z-campus-workspace",
+  "version": "3.3.0",
+  "private": true,
+  "description": "珠海一中 · 奶娃漫游",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "workspaces": [
+    "frontend",
+    "server"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mdkrain/zh1z-campus.git"
+  },
+  "scripts": {
+    "build:model": "node frontend/scripts/compress-model.mjs",
+    "build:web": "node frontend/scripts/build.mjs",
+    "build": "node scripts/eo-build.mjs",
+    "eo:build": "node scripts/eo-build.mjs",
+    "eo:deploy": "node scripts/eo-build.mjs --deploy",
+    "start:server": "node server/src/index.mjs",
+    "start": "node scripts/dev.mjs",
+    "dev": "node scripts/dev.mjs",
+    "check": "node scripts/check.mjs",
+    "test": "node scripts/check.mjs",
+    "test:load": "node tests/test-load.mjs",
+    "test:e2e": "node tests/test-preview.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.51.1"
+  }
+}

@@ -1,0 +1,91 @@
+name: Deploy Frontend to EdgeOne Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'EdgeOne deployment environment'
+        required: false
+        default: 'production'
+        type: choice
+        options:
+          - production
+          - preview
+      ws_url:
+        description: 'Optional override for overseas Node WebSocket URL (e.g. wss://live.example.com/campus/live)'
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: eo-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  edgeone-deploy:
+    name: Build & Deploy to EdgeOne International
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Fetch locked map snapshot tag
+        run: |
+          TAG=$(node -p "require('./assets/map.lock.json').tag")
+          git fetch --depth=1 --no-tags origin "refs/tags/${TAG}:refs/tags/${TAG}" || true
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Cache compressed Meshopt campus model
+        uses: actions/cache@v4
+        with:
+          path: |
+            output/campus.glb.gz
+            output/campus.meshopt.glb
+            output/campus.meshopt.glb.gz
+            output/campus.meshopt.glb.meta.json
+          key: campus-meshopt-v1-${{ hashFiles('assets/map.lock.json', 'frontend/scripts/compress-model.mjs') }}
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build EdgeOne static bundle
+        env:
+          CAMPUS_WS_URL: ${{ inputs.ws_url || vars.CAMPUS_WS_URL || '' }}
+          CAMPUS_CDN_MODE: ${{ vars.CAMPUS_CDN_MODE || 'auto' }}
+          CAMPUS_ICE_SERVERS: ${{ vars.CAMPUS_ICE_SERVERS || '' }}
+        run: npm run eo:build
+
+      - name: Upload EdgeOne static dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: edgeone-frontend-dist
+          path: frontend/dist
+          retention-days: 7
+
+      - name: Deploy to EdgeOne Pages via CLI
+        if: ${{ env.EDGEONE_API_TOKEN != '' }}
+        env:
+          EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
+          EDGEONE_PROJECT_NAME: ${{ vars.EDGEONE_PROJECT_NAME || 'zh1z-campus' }}
+          EDGEONE_ENV: ${{ inputs.environment || 'production' }}
+        run: npm run eo:deploy
+
+      - name: Notice when EDGEONE_API_TOKEN is not set
+        if: ${{ env.EDGEONE_API_TOKEN == '' }}
+        env:
+          EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
+        run: |
+          echo "### EdgeOne Static Artifact Ready" >> $GITHUB_STEP_SUMMARY
+          echo "- Static bundle built in \`frontend/dist\` (all files < 25 MB)." >> $GITHUB_STEP_SUMMARY
+          echo "- Either connect \`https://github.com/${GITHUB_REPOSITORY}\` directly in the EdgeOne Pages Console (auto-reads root \`edgeone.json\`), or add \`EDGEONE_API_TOKEN\` in **Settings -> Secrets and variables -> Actions** to enable CLI auto-push." >> $GITHUB_STEP_SUMMARY
