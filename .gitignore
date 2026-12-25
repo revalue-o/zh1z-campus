@@ -1,4 +1,5 @@
 /output/
+/frontend/dist/
 /local/
 /.venv/
 node_modules/
@@ -11,5 +12,7 @@ __pycache__/
 *.jpg
 *.log
 *.sqlite*
-.env*
+.env
+.env.*
+!.env.example
 .DS_Store

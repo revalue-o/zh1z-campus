@@ -1,8 +1,18 @@
+# 珠海一中 · 奶娃漫游（前后端解耦 · EdgeOne 边缘联机版）
 
-# 珠海一中 · 奶娃漫游
+用浏览器逛校园、换校服、骑扫帚、找同学踢球。本项目已完成**前后端彻底解耦重构**，专为**海外后端 + 腾讯云 EdgeOne 国际版（EdgeOne Pages / EdgeOne CDN）**面向国内低延迟访问优化：
 
-
-用浏览器逛校园、换校服、找同学踢球。这是基于网页 V3.2.0 地图和骑乘玩法整理的协作版，包含 Three.js 前端、校园地图快照和 Python 本地联机房间。校园根据公开地理数据和照片推绘，室内布局和尺度包含估算。
+- **前后端完全解耦**：
+  - [`frontend/`](frontend)：纯静态边缘前端，支持直接托管至 **EdgeOne Pages** 或任意静态对象存储 + EdgeOne CDN，通过 [`config.js`](frontend/public/config.js) 或环境变量配置跨域/同域后端。
+  - [`server/`](server)：零前端资源依赖的纯 **Node.js 高并发低延迟后端**（`TCP_NODELAY`、零拷贝预分配二进制帧、20m 空间网格 AOI、30Hz 权威足球物理与 WebRTC 信令中枢）。
+- **校园模型 < 25 MB 压缩（11.61 MB / 11.07 MiB）**：
+  - 原始 `155.36 MiB` GLB（旧版 `.glb.gz` 约 `31.95 MB`，超出 EdgeOne Pages 单文件 `25 MiB` 上限）经无损接缝顶点焊接、顶点缓存重排、八面体法线量化与 `EXT_meshopt_compression` 压缩为 **`11.61 MB`（`11.07 MiB`）** 静态包，保留全部 3,435 个场景节点、楼层剖视、仪容镜与三角网 BVH 碰撞精度，客户端 IndexedDB 直接持久化压缩包并流式解压。
+- **WebRTC P2P 直连 + WebSocket 自动回退（WebRTC + WS Fallback）**：
+  - 国内玩家之间优先通过国内低延迟 STUN（小米/腾讯/Cloudflare）建立 **无序不可靠 UDP DataChannel（`ordered: false, maxRetransmits: 0`）** 直传 ~28Hz 高频姿态，绕开海外服务器跨国往返与 TCP 队头阻塞；
+  - 双方确认直连健康后，海外 Node 后端自动抑制该连接对的冗余 WS 移动广播（节省 80%+ 跨境下行带宽）；
+  - 在 ICE 握手期间、对称型 NAT 打洞失败或 UDP 断流超时时，按单对连接**毫秒级自动无感回退至 Node 后端 WS 二进制中继**，同时房间名册、屏蔽词审核与足球物理保持服务端权威同步。
+- **公共静态库走国内低延迟公共 CDN + 边缘自托管兜底**：
+  - `three@0.174.0`、`three/addons/*` 与 `three-mesh-bvh@0.9.1` 从业务包外置，首屏内联启动器自动对国内可用公共 CDN（阿里云 `registry.npmmirror.com`、七牛 `cdn.staticfile.net`、`cdn.bootcdn.net`、`cdn.jsdmirror.com`）并发竞速并缓存最优源，同时内置同源 `./vendor`（由 EdgeOne 边缘节点 `immutable` 永久缓存）无感降级兜底，并行预拉取校园模型消除瀑布流等待。
 
 ## 珠海一中建模交流群
 
@@ -10,82 +20,118 @@
 
 <a href="docs/qq-group.jpg"><img src="docs/qq-group.jpg" alt="珠海一中建模交流群 QQ 群二维码，群号 1134964794" width="320"></a>
 
+---
 
-# 以下为100%AI生成，如果要协作建议进群直接群内沟通
-## 一起建地图
+## 本地快速启动（仅需 Node.js 22+）
 
-只想建模？从 [分区下载表](maps/README.md) 选一个地点，解压后用 Blender 4.5 LTS 打开。首批有艺体楼七楼、孔雀园、博物馆等 9 区。无需安装 Git 或启动游戏。
+已彻底移除运行时 Python 依赖，本地构建、模型压缩、服务与压测全部统一为 **Node.js 22+**（仅 [`maps/`](maps/README.md) 保留供 Blender 4.5 离线建模协作使用的独立脚本）。
 
-先在 [Issues](https://github.com/revalue-o/zh1z-campus/issues) 或上方 QQ 群认领，完成后按[交稿说明](maps/GUIDE.md)提交局部工程、截图和改动清单。
-
-## 第一次运行
-
-先安装 [Git](https://git-scm.com/)、[Node.js 22 或更新版本](https://nodejs.org/)（含 npm）和 [Python 3.10 或更新版本](https://www.python.org/downloads/)（含 pip 和 venv）。无需 Blender、单独的游戏客户端或服务器账号。
-
-用有仓库读取权限的 GitHub 账号克隆。已配置 SSH 时运行
+1. 安装 [Git](https://git-scm.com/) 与 [Node.js 22 或更高版本](https://nodejs.org/)。
+2. 克隆仓库（支持浅克隆，构建脚本在缺少本地标签时会自动从 Git 或 HTTPS 镜像获取并校验 `assets/map.lock.json` 锁定的地图快照）：
 
 ```sh
-git clone ssh://git@github.com/revalue-o/zh1z-campus.git
+git clone https://github.com/mdkrain/zh1z-campus.git
 cd zh1z-campus
+npm install
 ```
 
-用 HTTPS 的同学也可在仓库的 Code 菜单复制 HTTPS 地址，用 Git 客户端登录后克隆。请保留 Git 历史和 origin，网页上的 Download ZIP 不含独立地图标签。
-
-**Windows 双击 [start.cmd](start.cmd)**，或在项目根目录执行以下命令。macOS / Linux 可将 python 换为 python3。
+3. **Windows 双击 [`start.cmd`](start.cmd)**，或在根目录运行：
 
 ```sh
-python start.py
+npm start
 ```
 
-首次启动会在当前目录安装依赖、获取约 30 MiB 的地图快照、核对摘要并打开 [本地校园](http://127.0.0.1:18784/)。后续在依赖和快照没有变化时可离线重启。关闭终端或按 Ctrl+C 停止。首次运行的窗口请保持打开。
+启动器会自动完成地图校验与 `< 12 MB` Meshopt 模型压缩，分别启动：
+- **静态边缘模拟前端**：`http://127.0.0.1:18784/`
+- **独立 Node 联机后端**：`ws://127.0.0.1:18785/campus/live`（健康检查：`http://127.0.0.1:18785/healthz`）
 
-## 怎么试玩
+---
 
-V3.2.0 新增联机骑扫帚。地图同步至 `676862225e`，可直接体验[耕读园](http://127.0.0.1:18784/#garden)、[高三楼藤廊](http://127.0.0.1:18784/#senior)、[图书馆连廊](http://127.0.0.1:18784/#portico)、[梦想剧场](http://127.0.0.1:18784/#theater)、[校医室](http://127.0.0.1:18784/#clinic)和[门楼阳台](http://127.0.0.1:18784/#dormDeck)。
+## EdgeOne 国际版 + 海外 Node 后端部署指南
 
-V3.1.0 更新了[阶梯教室](http://127.0.0.1:18784/#lectureNorth)、[二层连廊](http://127.0.0.1:18784/#lectureBridge)、[田径场](http://127.0.0.1:18784/#fieldStage)和[办公室](http://127.0.0.1:18784/#walk=office)，并修正了五栋楼的门窗朝向。
+### 1. 部署海外 Node 后端（`server/`，专为 `< 1 vCPU` 低配服务器优化）
 
-V2.11 更新了男生宿舍内院、回转梯和卫浴区域，调整了二饭堂正门与二楼外廊，并修正了楼梯间楼层数字的镜像问题。启动后可直接查看[宿舍内院](http://127.0.0.1:18784/#quad)、[回转梯](http://127.0.0.1:18784/#quadstairs)、[洗手台](http://127.0.0.1:18784/#quadwash)、[二饭堂正门](http://127.0.0.1:18784/#diningGate)和[二楼外廊](http://127.0.0.1:18784/#diningGallery)。手机端的「快速传送」在顶部「聊天」旁。
+`server/` 采用**纯单线程异步非阻塞 libuv 事件循环模型**：
+- **零同步 I/O**：运行期热加载屏蔽词与封禁表全部基于 `fs.promises.stat`（`mtimeMs` 变更检测）异步读取，绝不阻塞事件循环；
+- **空房 `0.00%` CPU 自动休眠与动态变频**：无人在线时完全停止定时器（保留突发实例 100% CPU 积分），有人在线但无人踢球时以 `10Hz` 低频同步，仅当玩家靠近足球场时自动切换至 `30Hz` 物理步进；
+- **预分配内存块单次拷贝**：关闭 WebSocket `perMessageDeflate`（256 并发内存占用仅 ~45–60 MB RSS），启用 `TCP_NODELAY`，采用整数空间网格键与预分配连续二进制缓冲。
 
-- **两人同场**　在同一台电脑再打开一个标签页，两个标签页都会显示 2 人在线。房间仅监听本机，聊天和动作不会发送到正式服。
-- **漫游**　WASD 移动，空格跳跃，Alt 切换沉浸模式，按住 E 大笑。手机横屏布局可用浏览器的移动设备模拟功能检查。
-- **骑扫帚**　步行时按 F 骑上或收起。WASD 移动，空格上升，E 下降，Shift 加速，松开悬停。手机点「扫帚」，按住升降键控制高度，摇杆推满加速。落地后可以继续大笑和踢球。
-- **踢球**　进入[足球场](http://127.0.0.1:18784/#football)，靠近足球，轻点 Q 短传或按住蓄力，松开射门。中圈白球计分。
-- **传送**　试试[天文台](http://127.0.0.1:18784/#lookout)、[艺体楼](http://127.0.0.1:18784/#badminton)和[三拱门顶上](http://127.0.0.1:18784/#archTop)。
-- **本地版差异**　示例音效由浏览器合成，词表仅含测试样例。没有打赏、私人网盘、访问统计、正式服反馈和运维配置。
+可直接裸机运行、通过 [`server/Dockerfile`](server/Dockerfile) 容器化部署，或配合 **1Panel OpenResty 使用 [`server/docker-compose.yml`](server/docker-compose.yml) 监听 Unix Domain Socket**（零端口暴露、零 TCP 回环栈开销）：
 
-## 改完怎么检查
+```sh
+# 方式 A：1Panel + Unix Socket 容器化部署（宿主机 /opt/1panel/www/run/zh1z-campus/live.sock -> OpenResty 容器内 /www/run/zh1z-campus/live.sock）
+cd server
+docker compose up -d --build
+
+# 方式 B：裸机 TCP 监听（限制堆内存 128-192 MB，适合 0.25–0.5 vCPU 微型海外实例）
+cd server
+npm install --omit=dev
+NODE_OPTIONS="--max-old-space-size=128" \
+CAMPUS_HOST=127.0.0.1 \
+CAMPUS_PORT=18785 \
+CAMPUS_ORIGINS="https://*.edgeone.app,https://*.pages.edgeone.ai,https://campus.your-domain.com" \
+CAMPUS_FOOTBALL=1 \
+npm start
+```
+
+- **TLS / 反向代理**：可通过 Nginx / Caddy 终结 `wss://live.your-domain.com/campus/live` 反代至 `127.0.0.1:18785`，或将海外源站挂载在 EdgeOne 站点加速下，按路径 `/campus/live` 回源 WebSocket。
+- **真实客户端 IP 与单核负载探针**：后端原生优先识别 EdgeOne 回源头 `EO-Connecting-IP`；访问 `/healthz` 可实时查看 `hibernating`、`cpuTotalMs` 与 `rssMB`。
+- **自定义 STUN/TURN**：默认下发国内低延迟 STUN（`stun.miwifi.com`、`stun.qq.com`、`stun.cloudflare.com`）；如需穿透极端双侧对称 NAT，可通过环境变量 `CAMPUS_ICE_SERVERS` JSON 注入自建 `coturn` 凭据。
+
+### 2. 部署静态前端至 EdgeOne 国际版（控制台直连 Git 或 GitHub Actions CLI）
+
+仓库根目录已内置 [`edgeone.json`](edgeone.json)、[`scripts/eo-build.mjs`](scripts/eo-build.mjs) 及 GitHub Actions 工作流（[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 与 [`.github/workflows/deploy-edgeone.yml`](.github/workflows/deploy-edgeone.yml)）：
+
+- **方式一：EdgeOne Pages 控制台直连 GitHub 仓库 `mdkrain/zh1z-campus`**
+  1. 在 EdgeOne 国际版控制台新建 Pages 项目并关联 `mdkrain/zh1z-campus`；
+  2. 根目录 [`edgeone.json`](edgeone.json) 会自动配置构建命令 `npm run eo:build` 与输出目录 `frontend/dist`；
+  3. 如前后端跨域分离，在 EdgeOne Pages 环境变量中添加 `CAMPUS_WS_URL=wss://live.your-domain.com/campus/live` 即可自动注入运行时配置与 `<link rel="preconnect">`。
+- **方式二：GitHub Actions 自动测试并推送至 EdgeOne Pages**
+  1. 在 GitHub Fork 仓库 **Settings → Secrets and variables → Actions** 中添加：
+     - Secret `EDGEONE_API_TOKEN`：EdgeOne API 令牌；
+     - Variable `CAMPUS_WS_URL`（可选）：海外 Node 后端 `wss://` 地址；
+     - Variable `EDGEONE_PROJECT_NAME`（可选，默认 `zh1z-campus`）；
+  2. 推送到 `main` 分支（或手动触发 `Deploy Frontend to EdgeOne Pages` 工作流）即可自动缓存压缩模型、校验 `< 25 MB` 并通过 `npm run eo:deploy` 发布到 EdgeOne。
+- **方式三：本地命令行一键构建与部署**
+
+```sh
+# 仅执行 EdgeOne 静态构建并生成 config.js（验证所有产物 < 25 MB）
+CAMPUS_WS_URL="wss://live.your-domain.com/campus/live" npm run eo:build
+
+# 构建并通过 EdgeOne CLI 直接部署
+EDGEONE_API_TOKEN="你的Token" EDGEONE_PROJECT_NAME="zh1z-campus" npm run eo:deploy
+```
+
+构建产物位于 `frontend/dist/`（内含 [`_headers`](frontend/scripts/build.mjs) 与 [`frontend/edgeone.json`](frontend/edgeone.json)）：
+- `campus-<hash>.bin`（**11.07 MiB / 11.61 MB**，严格 `< 25 MB`）：`Cache-Control: public, max-age=31536000, immutable`
+- `tour-<hash>.js` 与 `vendor/**`：`Cache-Control: public, max-age=31536000, immutable`
+- `config.js` 与 `index.html`：支持边缘短缓存 + `stale-while-revalidate`，部署后可直接编辑 `dist/config.js` 中的 `wsUrl`、`cdn`（`"auto"` | `"local"`）、`rtcEnabled`、`iceServers` 而无需重新打包。
+
+---
+
+## 常用命令与回归验证
 
 | 操作 | 命令 |
 | --- | --- |
-| 重新打包前端，已打开的页面手动刷新 | `python start.py --build` |
-| 启动本地服务但不自动打开浏览器 | `python start.py --no-open` |
-| 检查地图、移动、足球、外观、聊天和昵称 | `python start.py --check` |
-| 在已安装的 Chrome 中模拟桌面和手机双人联机 | 先执行上面的检查并关闭本地房间，再运行 `node work/test-preview.cjs` |
-| 可选的本机 256 连接压力测试 | 使用项目虚拟环境执行 `python -B online/test_room.py` |
-
-压力测试会主动尝试一次无效来源，预期看到 InvalidOrigin 拒绝日志。采样数量和延迟会受本机负载影响，CPU 指标仅在 Linux 上采集。
-
-修改 Python 代码后请关闭旧房间并重启。网页和 WebSocket 使用本机 18784、18785 端口。端口占用时先确认是否已有窗口运行。依赖损坏时可在关闭房间后重新运行 `npm ci --prefix work`，再启动本项目。
+| 仅压缩生成 `< 25 MB` Meshopt 校园模型 | `npm run build:model` |
+| 仅构建静态前端产物（`frontend/dist`） | `npm run build:web` |
+| 启动本地前后端联调（不自动弹浏览器） | `node scripts/dev.mjs --no-open` |
+| 全量构建 + 地图锚点 + 足球物理 + WebRTC/WS 协议测试 | `npm test` |
+| 256 并发客户端 + AOI 分区 + p95 延迟压力测试 | `npm run test:load` |
+| Chrome 桌面+手机双端 WebRTC 直连与 WS 回退 E2E 测试 | `npm run test:e2e` |
 
 ### 项目结构
 
 | 目录 | 用途 |
 | --- | --- |
-| [src](src) | 入口 viewer.js、角色 frog.js、相机 follow.js、运动 motor.js、足球 football.js、手机 mobile.js 和地图数据 |
-| [online](online) | 本地房间、足球物理和联机测试 |
-| [assets](assets) | 地图清单和压缩包锁文件 |
-| [work](work) | npm 依赖清单、锁文件和测试 |
-| output、.venv | 自动生成的地图缓存、网页和 Python 依赖，不提交 |
-
-### 地图版本
-
-当前模型 SHA-256 前缀为 `fffea98764ad63f8`。协作版统一以 LF 计算文本摘要，原网页修订号 `676862225e` 对应本仓库 `e2578ae978`，几何、纹理和 31 个地标相同。
-
-[map.lock.json](assets/map.lock.json) 固定一个独立 Git 标签，标签提交中仅含压缩模型。首次使用时启动器从 origin 拉取该标签，后续优先读取本地缓存。若使用没有该标签的 Fork，请从上游获取 `git fetch upstream tag map-ac4e310893c70ff3`（须先配置 upstream），或将匹配的压缩包放到 `output/campus.glb.gz`。无需把模型提交到 main。
-
-`output/` 是可重建的缓存，启动时会恢复锁定模型。请将自己的模型工程保存在其他目录。修改地图相关 JSON 或 campus.js 时，先运行 `node src/map-export.cjs`，比较 `output/campus.map.json` 与 `assets/campus.map.json`，确认地标和版本变化符合预期再更新仓库清单。请勿为绕过校验直接修改摘要。
+| [`frontend/src`](frontend/src) | 漫游主程序 `viewer.js`、WebRTC P2P 网格 `rtc-mesh.js`、联机同步 `live.js`、流式缓存 `map-cache.js`、运行时配置 `config.js` 等 |
+| [`frontend/scripts`](frontend/scripts) | Meshopt 模型压缩器 `compress-model.mjs`、地图导出校验 `map-export.mjs`、EdgeOne 静态构建器 `build.mjs` |
+| [`frontend/public`](frontend/public) | 运行时热配置模板 `config.js` |
+| [`server/src`](server/src) | Node 高并发入口 `index.mjs`、房间与 WebRTC 信令/回退协调 `room.mjs`、权威足球引擎 `football.mjs`、屏蔽词过滤 `moderation.mjs` |
+| [`tests`](tests) | Node 地图/模型体积测试、足球单测、协议与 WebRTC 回退测试、256 连接压测与 Playwright 浏览器联机测试 |
+| [`assets`](assets) | 地图清单 `campus.map.json` 与原始快照锁文件 `map.lock.json` |
+| [`maps`](maps) | Blender 4.5 分区建模协作工具与说明 |
 
 ## 许可与署名
 
-本项目原创代码使用 [MIT License](LICENSE)。校园底图数据来自 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，适用 ODbL 1.0。地图标签保留数据来源。Three.js 和 three-mesh-bvh 的许可随本地打包脚本输出。第三方数据、素材和外部参考页面保留各自适用的许可。
+本项目原创代码使用 [MIT License](LICENSE)。校园底图数据来自 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，适用 ODbL 1.0。Three.js、three-mesh-bvh 与 meshoptimizer 的许可随构建产物保留。

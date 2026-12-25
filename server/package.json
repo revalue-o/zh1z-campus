@@ -1,0 +1,16 @@
+{
+  "name": "@zh1z/campus-server",
+  "version": "3.3.0",
+  "private": true,
+  "description": "珠海一中校园漫游低延迟高并发 Node 后端 (WebRTC 信令 + WS 二进制权威同步与回退中继)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node ./src/index.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.1"
+  }
+}

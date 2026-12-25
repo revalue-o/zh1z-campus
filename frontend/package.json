@@ -1,0 +1,21 @@
+{
+  "name": "@zh1z/campus-frontend",
+  "version": "3.3.0",
+  "private": true,
+  "description": "珠海一中校园漫游纯静态边缘前端 (适配 EdgeOne International / Pages)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "compress-model": "node ./scripts/compress-model.mjs",
+    "export-map": "node ./scripts/map-export.mjs",
+    "build": "node ./scripts/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.1",
+    "meshoptimizer": "^1.0.1",
+    "three": "0.174.0",
+    "three-mesh-bvh": "0.9.1"
+  }
+}
