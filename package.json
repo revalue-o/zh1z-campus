@@ -2,7 +2,7 @@
   "name": "zh1z-campus-workspace",
   "version": "3.3.0",
   "private": true,
-  "description": "珠海一中 · 校园漫游 (前后端解耦边缘部署版 · EdgeOne + Node WebRTC/WS)",
+  "description": "珠海一中 · 奶娃漫游",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
