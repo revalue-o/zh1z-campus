@@ -197,7 +197,9 @@ if(nightOn){
   else if(role==6.){
      // Textured, non-enterable buildings have only a few lit bays.
      vec3 bay=floor(vec3(p.xy*.126,p.z/3.74));
-     float row=fract(sin(dot(bay,vec3(12.31,71.91,31.16)))*4393.);
+     vec3 bh=fract(bay*vec3(.1031,.1030,.0973));
+     bh+=dot(bh,bh.yzx+33.33);
+     float row=fract((bh.x+bh.y)*bh.z);
      if(room==0.&&row>.8)outgoingLight+=diffuseColor.rgb*vec3(.48,.22,.089);
   }else if(role==7.){
      float wave=.5+.5*sin(28.*p.y+2.1*sin(4.*p.x+sin(p.y*3.))+2.*sin(7.*p.y+p.x));

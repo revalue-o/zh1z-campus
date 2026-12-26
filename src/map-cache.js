@@ -76,7 +76,35 @@ async function unpack(stream,size,announce,source){
  return data.buffer
 }
 
-export async function loadPublicMap(dataset,announce){
+function transientStatus(status){
+ return status===408||status===429||status>=500
+}
+
+export async function fetchWithRetry(url,size,announce,options={}){
+ const {maxAttempts=3,baseDelayMs=800,fetchImpl=fetch,sleep=ms=>new Promise(r=>setTimeout(r,ms))}=options;
+ let lastError;
+ for(let attempt=1;attempt<=maxAttempts;attempt++){
+    try{
+       const response=await fetchImpl(url);
+       if(!response.ok){
+          const error=new Error('Model HTTP '+response.status);
+          error.retryable=transientStatus(response.status);
+          throw error
+       }
+       return await unpack(response.body,size,announce,'正在载入校园')
+    }catch(error){
+       lastError=error;
+       const invalid=error?.message==='Invalid GLB';
+       const retryable=!invalid&&error?.retryable!==false;
+       if(!retryable||attempt>=maxAttempts)throw error;
+       announce('载入中断，正在重试（'+(attempt+1)+'/'+maxAttempts+'）…',0);
+       await sleep(baseDelayMs*2**(attempt-1))
+    }
+ }
+ throw lastError
+}
+
+export async function loadPublicMap(dataset,announce,options){
  const url=dataset.model,size=Number(dataset.bytes),crc=Number(dataset.crc);
  let writable=false;
  if(typeof DecompressionStream==='function'&&Number.isInteger(crc)){
@@ -92,9 +120,7 @@ export async function loadPublicMap(dataset,announce){
     }
  }
  announce('正在载入校园…',0);
- const response=await fetch(url);
- if(!response.ok)throw Error('Model HTTP '+response.status);
- const buffer=await unpack(response.body,size,announce,'正在载入校园');
+ const buffer=await fetchWithRetry(url,size,announce,options);
  // Fetch transparently decodes gzip. Recompress locally without a second
  // request and never wait for the write before rendering the scene.
  if(writable)save(url,buffer,crc).catch(()=>{});
