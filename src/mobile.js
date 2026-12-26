@@ -81,7 +81,7 @@ export function phoneControls({canvas,start,jump,look,zoom,closeNav,stop}){
  $('touchWarp').append($('warp'));
  $('touchChoices').append($('stairPick'));
  $('touchMore').before($('instantOpen'));
- $('touchOptions').before($('waterSetting'));
+ $('touchOptions').before($('waterSetting'),$('qualitySetting'));
  $('touchOptions').prepend($('perspective'),$('walkNight'),$('walkFloor'));
  if(live)$('touchAvatar').after($('nearbyLaughs'));
  $('touchPlace').append($('walkPanel'));

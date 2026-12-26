@@ -286,10 +286,20 @@ nav{scrollbar-width:thin;scrollbar-color:#9dbbb4 transparent}
  .walking #walkHeader .wMark{display:none}
  .walking #walkExit button{padding-inline:7px}
 }
-#waterSetting{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:11px 0 4px;font-size:13px;font-weight:600}
-#waterSetting #waterMode{cursor:pointer;padding:6px 8px;border:1px solid #a8d9d3;border-radius:9px;color:#124f50;background:#e5f6f2;font-size:13px;min-width:108px}
-#touchMenu #waterSetting{color:#25514e;background:#f1f8f7;border-radius:11px;padding:6px 10px;margin:8px 0}
+#waterSetting,#qualitySetting{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:9px 0 4px;font-size:13px;font-weight:600}
+:is(#waterSetting,#qualitySetting) select{cursor:pointer;padding:6px 8px;border:1px solid #a8d9d3;border-radius:9px;color:#124f50;background:#e5f6f2;font-size:13px;min-width:108px}
+#touchMenu :is(#waterSetting,#qualitySetting){color:#25514e;background:#f1f8f7;border-radius:11px;padding:6px 10px;margin:8px 0}
+.night #perfPanel :is(#waterSetting,#qualitySetting) select{color:#e3f5ff;background:#203a50;border-color:#bcd8fa33}
 #perfPanel{max-height:calc(100dvh - 108px);overflow:auto}
+#contextLost{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:20px;background:#0d1f2de0;color:#eef6f8}
+#contextLost[hidden]{display:none}
+.lostCard{width:min(92vw,380px);padding:22px 24px;border-radius:16px;background:#132b3cf7;border:1px solid #a9d5e842;box-shadow:0 12px 36px #0008;text-align:center}
+.lostCard strong{display:block;font-size:18px;margin-bottom:8px;color:#ffe2a8}
+.lostCard p{margin:0 0 18px;font-size:13px;line-height:1.65;color:#cfe0ea}
+.lostActions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.lostActions button{padding:9px 14px;border-radius:9px;font-weight:600;background:#294961;color:#eef6f8}
+.lostActions #reloadLow{background:#0b7c70;color:#fff}
+.lostActions button:hover{filter:brightness(1.1)}
 </style></head><body>
 <div id="stage"></div><div id="labels" hidden></div>
 <header id="head"><h1>珠海一中 · 校园漫游</h1><small>梅华西路校本部　/　V3.8.0 本地试玩　·　照片参考 · 尺度估算</small></header>
@@ -340,9 +350,14 @@ nav{scrollbar-width:thin;scrollbar-color:#9dbbb4 transparent}
 <label id="waterSetting">水面效果<select id="waterMode">
  <option value="full">波纹和倒影</option><option value="waves">仅波纹</option><option value="off">关闭</option>
 </select></label>
+<label id="qualitySetting">画质档位<select id="qualityMode">
+ <option value="auto">自动</option><option value="high">高画质</option><option value="medium">中画质</option><option value="low">省电低画质</option>
+</select></label>
 <p id="perfNote">保持原分辨率和完整植被。移动镜头时统计帧率。</p></aside>
 <div id="cover"><div class="loading"><div class="loadTop">珠海一中<span>梅华西路校本部</span></div>
 <strong>校园漫游</strong><progress id="progress" max="100" value="0"></progress>
-<div role="status" id="loadState">正在准备校园模型…</div><button id="retry" hidden>重新加载</button></div></div><script id="asset" type="application/octet-stream">__DATA__</script>
+<div role="status" id="loadState">正在准备校园模型…</div><button id="retry" hidden>重新加载</button></div></div>
+<div id="contextLost" hidden role="alertdialog" aria-modal="true" aria-labelledby="lostTitle"><div class="lostCard"><strong id="lostTitle">图形上下文已中断</strong><p>可能是设备显存不足或页面切到后台太久导致。建议以省电低画质重新加载，减少崩溃风险。</p><div class="lostActions"><button id="reloadLow" type="button">低画质重新加载</button><button id="reloadNormal" type="button">重新加载</button></div></div></div>
+<script id="asset" type="application/octet-stream">__DATA__</script>
 <!-- instant -->
 <script>__BUNDLE__</script></body></html>
