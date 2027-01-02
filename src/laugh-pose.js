@@ -72,11 +72,11 @@ export function makeLaugh(root,compact){
        q.p.needsUpdate=q.normal.needsUpdate=true;
        q.eye.visible=true;
        q.wrist.position.copy(on?q.hand:q.start);
-       if(on)q.wrist.rotation.set(-.2,0,-q.s*1.44);
-       else q.wrist.rotation.copy(q.rot)
+       // The current walk or riding pose already supplied the wrist pitch.
+       if(!on)q.wrist.rotation.set(q.wrist.rotation.x,q.rot.y,q.rot.z)
     }
  }
- return function laugh(seconds){
+ return function laugh(seconds,riding=false){
     const on=seconds>=0;
     if(on!==active)toggle(on);
     if(!on)return;
@@ -84,14 +84,24 @@ export function makeLaugh(root,compact){
     const shake=sin(34*t)*.49+sin(28*t)*.45;
     const breath=t>3.25&&t<4.05;
     const bend=bendAt(t),lean=bend+.083*shake,flex=.72*max(0,lean);
-    body.rotation.set(lean*.55,.14*sin(t*3.1)-max(0,lean)*.15,.127*sin(t*3.4)+.027*shake+.29*max(0,lean));
-    body.position.y=.315-.075*max(0,bend)+.015*shake;
+    if(riding){
+       // Keep hips and legs on the saddle and leave room for the bird's neck.
+       body.rotation.x=body.rotation.x*.65+.19*lean+.036*shake;
+       body.rotation.y=.07*sin(t*3.1);
+       body.rotation.z=.095*sin(t*3.4)+.04*shake;
+       body.position.y+=.009*shake
+    }else{
+       body.rotation.set(lean*.55,.14*sin(t*3.1)-max(0,lean)*.15,.127*sin(t*3.4)+.027*shake+.29*max(0,lean));
+       body.position.y=.315-.075*max(0,bend)+.015*shake
+    }
     body.scale.set(1+.037*(1+shake),1-.035*flex,1+.018*flex);
-    for(const {s,leg,knee,ankle,eye,lid,shoulder} of parts){
+    for(const {s,leg,knee,ankle,eye,lid,shoulder,wrist} of parts){
        eye.visible=breath;lid.visible=!breath;
+       shoulder.rotation.set(-.046*shake-(breath ? .14 : 0),0,s*.055*sin(3*t));
+       wrist.rotation.set(-.2,0,-s*1.44);
+       if(riding)continue;
        leg.rotation.x-=flex*.55;leg.rotation.z+=s*.12*flex;
-       knee.rotation.x+=flex;ankle.rotation.x-=.45*flex;leg.position.y-=flex*flex*.044;
-       shoulder.rotation.set(-.046*shake-(breath ? .14 : 0),0,s*.055*sin(3*t))
+       knee.rotation.x+=flex;ankle.rotation.x-=.45*flex;leg.position.y-=flex*flex*.044
     }
  }
 }

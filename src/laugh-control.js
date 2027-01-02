@@ -4,16 +4,26 @@ import {prepareLaugh,laughLoop} from './laugh-audio.js';
 // finger before Web Audio has resumed. A real hold loops until released.
 export function laughControl(canStart,changed){
  const button=document.getElementById('laugh');
- let character,source,serial=0,pressedAt=null,keyboard=false,buttonKey=false,pointer=null;
+ let character,source,serial=0,pressedAt=null,keyboard=null,buttonKey=false,pointer=null;
+ let shortcut='E';
  const held=()=>keyboard||buttonKey||pointer!==null;
  function setCharacter(id){
     if(character===id)return;
-    release();character=id;
-    const calling=id==='niulai';
+    release();character=id;label()
+ }
+ function setRiding(on){
+    const next=on?'V':'E';
+    if(next===shortcut)return;
+    release();shortcut=next;label()
+ }
+ function label(){
+    const calling=character==='niulai';
+    button.querySelector('kbd').textContent=shortcut;
     button.classList.toggle('call',calling);
     button.querySelector('.actionName').textContent=calling?'喊妈妈':'笑';
-    button.setAttribute('aria-label',calling?'喊妈妈，按住 E 可连续喊':'按住捧腹大笑');
-    button.title=calling?'点一下喊一声妈妈，按住 E 或按钮连续喊，松开停止':'按住 E 或长按按钮捧腹大笑，松开停止'
+    button.setAttribute('aria-keyshortcuts',shortcut);
+    button.setAttribute('aria-label',calling?'喊妈妈，按住可连续喊':'按住捧腹大笑');
+    button.title=calling?'点一下喊一声妈妈，按住 '+shortcut+' 或按钮连续喊，松开停止':'按住 '+shortcut+' 或长按按钮捧腹大笑，松开停止'
  }
  function stop(){
     if(pressedAt===null)return;
@@ -55,15 +65,15 @@ export function laughControl(canStart,changed){
  }
  // Moving, switching character or leaving the page also cancels a one-shot.
  function release(){
-    keyboard=buttonKey=false;pointer=null;stop()
+    keyboard=pointer=null;buttonKey=false;stop()
  }
  function key(e){
-    if(e.code!=='KeyE'||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||
+    if(e.code!=='Key'+shortcut||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||
        e.target.closest?.('input,textarea,select,[contenteditable]')||!canStart())return;
     e.preventDefault();
-    if(!e.repeat){keyboard=true;press()}
+    if(!e.repeat){keyboard=e.code;press()}
  }
- window.addEventListener('keyup',e=>{if(e.code==='KeyE'&&keyboard){keyboard=false;lift()}},true);
+ window.addEventListener('keyup',e=>{if(e.code===keyboard){keyboard=null;lift()}},true);
  button.onpointerdown=e=>{
     if(e.button!==0||pointer!==null||!canStart())return;
     e.preventDefault();button.setPointerCapture(e.pointerId);
@@ -88,5 +98,5 @@ export function laughControl(canStart,changed){
  window.addEventListener('pagehide',release);
  window.addEventListener('blur',release);
  document.addEventListener('visibilitychange',release);
- return {key,release,setCharacter}
+ return {key,release,setCharacter,setRiding}
 }

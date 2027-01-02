@@ -1,6 +1,7 @@
 // Profile and colours drawn from the supplied three-quarter front photograph.
 // Rest pose looks down +Z. Normalised dimensions are in multiples of body height.
 import * as T from 'three';
+import {sit} from './drive.js';
 import {mountController} from './ride.js';
 import {makeLaugh} from './laugh-pose.js';
 import {petPose,fishPose} from './petting.js';
@@ -187,8 +188,10 @@ export function createFrog(compact=false){
  root.rotation.order='YXZ';
  let wasPetting=false;
  function pose(phase,walk,run,air,velocity,squash,blink=0,laughTime=-1,kick=null,ride=null,pet=null){
-    if(wasPetting)for(const {arm} of limbs){arm.scale.setScalar(1);arm.rotation.y=0}
-    wasPetting=!!(pet?.bend||pet?.reach);
+    if(wasPetting)for(const {s,arm,wrist} of limbs){
+       arm.scale.setScalar(1);arm.rotation.y=0;wrist.rotation.y=0;wrist.rotation.z=-s*.32
+    }
+    wasPetting=!!(pet?.bend||pet?.reach||pet?.drive);
     const cycle=sin(phase),lift=Math.abs(cycle);
     const hop=air?1:0;
     const bob=walk*(.006+.018*lift)+hop*.023-squash*.04;
@@ -216,12 +219,13 @@ export function createFrog(compact=false){
        wrist.rotation.x=beat*.17*walk
     }
     if(laughTime>=0&&!laugh)laugh=makeLaugh(root,compact);
-    laugh?.(laughTime)
-    if(kick&&laughTime<0&&!ride)kickPose(body,limbs,kick);;
+    if(!ride)laugh?.(laughTime);
+    if(kick&&laughTime<0&&!ride)kickPose(body,limbs,kick);
     if(pet?.fish&&!ride)fishPose(limbs,pet);
     if(pet&&pet.bend)petPose(body,limbs,null,pet)
     const bird=mount(ride);
     root.rotation.x=ride?.pitch||0;root.rotation.z=ride?.bank||0;
+    if(pet?.drive)sit(body,limbs,null,pet.drive,laughTime>=0);
     if(!ride)return;
     const speed=ride.speed,hover=.015*sin(ride.time*3.1);
     body.position.y=.328+hover;body.rotation.set(bird?.13+.17*speed:.17+.25*speed,0,0);
@@ -233,6 +237,7 @@ export function createFrog(compact=false){
        arm.rotation.z=-s*(bird?.46:.54);arm.rotation.x=bird?-.42+.08*speed:-.41-.18*speed;
        wrist.rotation.x=.44
     }
+    laugh?.(laughTime,true);
     if(pet?.fish)fishPose(limbs,pet)
  }
  pose(0,0,0,false,0,0);

@@ -52,7 +52,6 @@ export function phoneControls({canvas,start,jump,look,zoom,closeNav,stop}){
    <label id="touchChoices">选择楼梯</label>
    <div id="touchOptions">
     <button data-go="lookBtn" id="touchAvatar">${icon('M16 8a4 4 0 11-8 0 4 4 0 018 0ZM4 21a8 7 0 0116 0')}角色与外观</button>
-    <button data-go="turnCamera">${icon('M3 8l4-4M3 8l4 4M3 8h13a5 5 0 010 10H7')}转镜</button>
     <button data-go="restart">${icon('M4 11a8 8 0 118 9M4 5v6h6')}回到起点</button>
     <button data-go="walkReset">${icon('M3 11l9-8 9 8M5 10v11h14V10M10 21v-7h4v7')}返回入口</button>
     <button data-go="toFly">${icon('M3 10L21 3l-7 18-3-8zM11 13L21 3')}自由飞行</button>

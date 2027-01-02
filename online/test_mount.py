@@ -15,13 +15,15 @@ async def test():
         url=f"ws://127.0.0.1:{relay.sockets[0].getsockname()[1]}/campus/live"
         async with connect(url,proxy=None) as a,connect(url,proxy=None) as b:
             await a.send(server.encode("join","old",0))
-            assert "mounts-v1" in await read(a)
+            features = await read(a)
+            assert "mounts-v1" in features and "ride-voice-v1" in features and "gt-v1" in features
             await read(a)
             await b.send(server.encode("join","new",1))
             await read(b)
             assert await read(a)==await read(b)
             for args,extra in [
                 ((1,0,"frog","peacock"),[{},{},{"2":"peacock"}]),
+                ((1,0,"frog","gt"),[{},{},{"2":"gt"}]),
                 ((1,8,"niulai","peacock"),[{"2":8},{"2":"niulai"},{"2":"peacock"}]),
                 ((2,0,"niulai","broom"),[{},{"2":"niulai"}]),
                 ((3,0,"frog","broom"),[])]:

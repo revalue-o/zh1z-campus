@@ -1,0 +1,78 @@
+/* Driving HUD */
+#gtHud{display:none}
+body.driving #gtHud{display:block;color:#fff;font:600 14px system-ui,"Microsoft YaHei UI",sans-serif}
+body.driving :is(#walkHeader,#walkExit,#walkPanel,#touchBar,#touchAltitude,#touchLocation,#touchInteract,#examHint,#broom,#meter,#campusLive .bar,#foot,#touchJump){display:none!important}
+body.driving #campusLive{position:fixed!important;top:76px!important;right:18px;left:auto!important;z-index:15}
+body.driving #campusLive #liveCard{right:0;top:0;left:auto;max-height:calc(100dvh - 100px);overflow:auto}
+body.driving.touchMode #campusLive #liveCard{right:var(--rightEdge);left:auto;top:var(--panelTop)}
+body #campusLive #mountChoices{grid-template-columns:1fr 1fr 1.28fr}
+body #campusLive #mountChoices button{font-size:12px;gap:2px}
+#gtCluster,#gtKeys,#gtTools,#gtNotice{
+ position:fixed;z-index:9;display:flex;align-items:center;gap:10px;color:#f4faf9;background:rgba(10,32,36,.91);
+ border:1px solid #edfdf838;box-shadow:0 5px 20px #07171d33,inset 0 1px #ffffff0c;border-radius:15px;user-select:none;
+}
+#gtCluster,#gtTools{top:max(16px,env(safe-area-inset-top));height:49px;box-sizing:border-box}
+#gtCluster{left:max(18px,env(safe-area-inset-left));padding:0 15px;gap:8px;overflow:hidden;pointer-events:none}
+#gtGear{background:#c7fae0;color:#0a493f;border-radius:6px;display:grid;place-items:center;width:23px;height:24px;font:800 16px system-ui}
+#gtSpeed{font:700 26px/1 system-ui;font-variant-numeric:tabular-nums;text-align:right;min-width:32px;letter-spacing:-1px}
+#gtCluster .units{font-size:12px;font-weight:500;color:#cadad7;margin-top:7px}
+#gtCluster i{position:absolute;bottom:0;left:0;height:3px;background:#80f0c1;width:var(--speed,0%)}
+#gtTools{right:max(18px,env(safe-area-inset-right));padding:4px;gap:2px}
+#gtTools button{font:inherit;display:flex;align-items:center;justify-content:center;padding:0 12px;gap:7px;color:inherit;background:transparent;height:100%;border-radius:11px;touch-action:manipulation;white-space:nowrap}
+#gtTools button:hover,#gtTools button:focus-visible{background:#ffffff22}
+#gtTools #gtLook{color:#9af2cd}
+#gtRoutes{position:relative;display:grid;place-items:center;height:100%;padding:0 9px;color:#c8ecde;white-space:nowrap;border-radius:10px;cursor:pointer}
+#gtRoutes:hover,#gtRoutes:focus-within{background:#ffffff22}
+#gtRoute{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+@media(max-width:630px){#gtRoutes{padding:0 4px}}
+@media(max-width:380px){#gtHud #gtTools button{padding-inline:6px}}
+#gtTools #gtExit{background:#f5dc9f;color:#372a15}
+#gtTools #gtExit:hover{background:#ffedc3}
+#gtKeys{left:50%;translate:-50% 0;bottom:max(20px,env(safe-area-inset-bottom));font-size:13px;gap:20px;padding:11px 18px;white-space:nowrap;pointer-events:none}
+#gtKeys span{display:inline-flex;gap:5px;align-items:center}
+#gtHud kbd{display:inline-grid;box-sizing:border-box;place-items:center;min-width:21px;padding:2px 4px;border-radius:5px;color:inherit;border:1px solid currentColor;font:600 12px/1.2 system-ui;opacity:.9}
+#gtNotice{left:50%;translate:-50% 0;top:21%;font:600 14px system-ui;padding:10px 16px;white-space:nowrap;pointer-events:none}
+#gtNotice[hidden],#gtPedals,.touchMode #gtKeys,.touchMode #gtHud kbd{display:none}
+body.driving:not(.touchMode) #credit{bottom:3px;font-size:9px;background:transparent;color:white;text-shadow:0 1px 3px black;pointer-events:auto}
+body.driving.touchMode #gtPedals{position:fixed;right:var(--ax);bottom:var(--ay);display:flex;gap:13px;z-index:4;align-items:end}
+#gtPedals button{width:var(--action);height:calc(var(--action)*1.26);border-radius:24px;font:bold 15px system-ui;touch-action:none;border:2px solid #ffffff87;box-shadow:0 4px 16px #07172066}
+#gtPedals #gtGas{color:#083d31;background:#99f6cd}
+#gtPedals #gtBrake{height:var(--action);color:#ffe2ba;background:#5f342be8}
+#gtPedals button:active{scale:.93}
+body.driving.touchMode #touchHud #laugh{bottom:calc(var(--ay) + var(--gap));width:54px;height:54px;font-size:11px;right:calc(var(--ax) + var(--gap) + 4px)}
+body.driving.touchMode #touchStick span{display:none}
+body:has(#instant[open]) #gtHud{visibility:hidden}
+@media(max-width:850px){#gtKeys{gap:12px;font-size:12px;padding:9px 12px}#gtTools button{padding-inline:8px}}
+@media(max-width:630px){
+ #gtHud #gtKeys,#gtHud kbd{display:none}
+ #gtHud #gtTools,#gtHud #gtCluster{height:42px;top:max(9px,env(safe-area-inset-top));border-radius:12px}
+ #gtHud #gtCluster{left:9px;padding:0 9px;gap:4px}#gtSpeed{font-size:20px;min-width:23px}
+ #gtHud #gtTools{right:9px;font-size:12px;gap:0}#gtTools button{gap:3px;padding:0 8px}
+ #gtHud #gtLook svg{display:none}#gtGear{width:18px;height:20px;font-size:13px}
+ body.driving #campusLive{right:10px;top:57px!important}
+ body.driving #campusLive #liveCard{max-height:calc(100dvh - 69px)}
+}
+@media(max-width:360px){#gtHud .units{display:none}#gtTools button{padding-inline:7px}}
+@media(max-height:420px){#gtHud #gtTools,#gtHud #gtCluster{top:7px;height:40px}body.driving #campusLive{top:51px!important}body.driving #campusLive #liveCard{max-height:calc(100dvh - 58px)}}
+
+#gtChat b{color:#ffdb7e;font-size:11px}
+#gtChat b:empty{display:none}
+@media(max-width:720px){
+ #gtTools kbd{display:none}
+ #gtTools button{font-size:12px;gap:2px;padding:0 6px}
+ #gtLook svg{display:none}
+}
+@media(max-width:425px){
+ #gtHud #gtTools button{padding-inline:5px}
+ #gtHud #gtCluster{padding:0 6px}
+ #gtHud .units{display:none}
+ #gtHud #gtTools{right:6px}
+ #gtHud #gtCluster{left:6px}
+}
+@media(max-width:345px){
+ #gtHud #gtTools button{padding-inline:4px}
+ #gtTools #gtLook,#gtRoutes{padding-inline:3px}
+ #gtChat b{position:absolute;top:-6px;background:#102f39;border-radius:5px}
+}
+
+@media(max-width:1550px){body.driving:not(.touchMode) #gtKeys{bottom:53px}}

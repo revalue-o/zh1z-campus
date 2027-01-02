@@ -162,6 +162,10 @@ export function thirdPerson(scene,{world,actor,motor}){
     return camera
  }
  return {world,shadow,motor,reset,get character(){return actor.character},jump:motor.jump,view,m,root,camera,setAppearance:actor.setAppearance,
+    driverPose(night,t,drive){
+       if(lit!==night){lit=night;actor.light(night)}
+       actor.pose(0,0,0,false,0,0,0,t,null,null,{drive})
+    },
     get first(){return first},
     get cameraMoving(){return easing},
     toggleView(){
@@ -172,12 +176,6 @@ export function thirdPerson(scene,{world,actor,motor}){
     zoomBy(lines){
        if(first)eyeFov=clamp(eyeFov*Math.exp(lines*.0008),38,90);
        else zoom=clamp(zoom*Math.exp(lines*.0012),1.48,6.8)
-    },
-    front(focus){
-      if(first){focus.rotation.y+=Math.PI;return}
-      const relative=Math.cos(focus.rotation.y-root.rotation.y);
-      focus.rotation.y=root.rotation.y+(relative>.5?Math.PI:0);
-      focus.rotation.x=.08
     },
     settling:()=>m.air||m.landing>0||pace>.03
  }

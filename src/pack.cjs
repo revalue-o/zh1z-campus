@@ -3,7 +3,7 @@ const esbuild=require('../work/node_modules/esbuild');
 const read=p=>fs.readFileSync(path.join(__dirname,p),'utf8');
 const html=read('template.html')
   .replace('initial-scale=1"', 'initial-scale=1,viewport-fit=cover"')
-  .replace('</style>',()=>read('mobile.css')+'\n'+read('instant.css')+'\n</style>')
+  .replace('</style>',()=>read('mobile.css')+'\n'+read('drive.css')+'\n'+read('instant.css')+'\n</style>')
   .replace('<!-- instant -->',()=>read('instant.html'));
 const ways=JSON.parse(read('site.json')).ways;
 const bend=JSON.parse(read('ground.json')).theaterBend;
@@ -21,6 +21,12 @@ for(const level of ['mid','low']){
  const name='campus-'+hash(raw)+'.glb';
  birdFiles[level]='/'+name;animalData.set(name,raw)
 }
+const gtFiles={};
+for(const [key,file] of [['full','continental_gt'],['low','continental_gt_low']]){
+ const raw=fs.readFileSync(path.join(__dirname,'../assets/continental_gt/'+file+'.glb'));
+ const name='campus-'+hash(raw)+'.glb';
+ gtFiles[key]='/'+name;animalData.set(name,raw)
+}
 const tabby=fs.readFileSync(path.join(__dirname,'../assets/tabby/tabby.glb'));
 const tabbyFile='campus-'+hash(tabby)+'.glb';
 const cats={routes:JSON.parse(read('../assets/tabby/cat_routes.json')),url:'/'+tabbyFile};
@@ -31,7 +37,7 @@ const winterFiles=require('./snow.cjs')(model);
 const js=esbuild.buildSync({
  entryPoints:[path.join(__dirname,'viewer.js')],nodePaths:[path.join(__dirname,'../work/node_modules')],
  bundle:true,minify:true,write:false,charset:'utf8',legalComments:'inline',loader:{'.webp':'dataurl','.wav':'binary'},
- define:{winterFiles:JSON.stringify(winterFiles),campusCats:JSON.stringify(cats),campusBirdFiles:JSON.stringify(birdFiles),niulaiVoice:JSON.stringify(voice),campusPlan:JSON.stringify(plan),border:JSON.stringify(JSON.parse(read('site.json')).ways['34'].points)}
+ define:{campusGT:JSON.stringify(gtFiles),winterFiles:JSON.stringify(winterFiles),campusCats:JSON.stringify(cats),campusBirdFiles:JSON.stringify(birdFiles),niulaiVoice:JSON.stringify(voice),campusPlan:JSON.stringify(plan),border:JSON.stringify(JSON.parse(read('site.json')).ways['34'].points)}
 }).outputFiles[0].text;
 const expected=require('../assets/campus.map.json');
 const data=require('./map-export.cjs').mapExport(model);

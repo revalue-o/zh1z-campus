@@ -122,6 +122,13 @@ async def test():
         await connections[0].send('["pose",1071,70,-11000,40,9]')
         await asyncio.sleep(.35)
         assert flags[1][1] == 9 and flags[-1][1] == 1
+        # A rider can laugh while moving. Stale laughter must leave them mounted.
+        await connections[0].send('["pose",1081,80,-11000,40,11]')
+        await asyncio.sleep(.35)
+        assert flags[1][1] == 11 and flags[-1][1] == 1
+        assert poses[1][1] == (1081,80,-11000)
+        await asyncio.sleep(6.1)
+        assert flags[1][1] == 9 and flags[-1][1] == 1
         await connections[0].send('["pose",1071,0,-11000,40,0]')
         await asyncio.sleep(.35)
         assert flags[1][1] == flags[-1][1] == 0

@@ -3,6 +3,8 @@ import {campusCatsView,catStops} from './cats.js';
 import {screenQuality} from './quality.js';
 import {graphicsRecovery} from './graphics-recovery.js';
 import {levelFor} from './ride.js';
+import {carIcon,driving} from './drive.js';
+import {driveStarts,north as drivePoint} from './drive-stairs.js';
 import {thirdPerson} from './follow.js';
 import {createMotor} from './motor.js';
 import {createAvatar} from './characters.js';
@@ -304,9 +306,10 @@ function redraw(moving=false){
  if(visit)player.world.setTrees(trees);
  pond.update(visit?player:null,visibleSet.water.garden,photo.active);
  const kick=visit&&!player.m.riding&&drawLive?.kickPose();
- const follow=visit?player.view(visit,fly,night,player.laughSince,drawLive?.onPitch(),kick,mountName,levelFor(quality.light),petting.active||pond.pose):camera;
+ const follow=car.active?car.view(fly,night):visit?player.view(visit,fly,night,player.laughSince,drawLive?.onPitch(),kick,mountName,levelFor(quality.light),petting.active||pond.pose):camera;
  const lens=photo.active?photo.camera:follow;
- if(photo.active){
+ if(car.active)car.updateDetail(lens,photo.active&&photo.hideSelf);
+ else if(photo.active){
     player.root.visible=!photo.hideSelf;
     if(photo.hideSelf)player.shadow.visible=false
  }
@@ -317,7 +320,7 @@ function redraw(moving=false){
        mode.textContent=next;
        mode.title='切换至'+next+' (X)'
     }
-    if(player.cameraMoving||player.laughSince!=null||kick)scheduleView()
+    if((!car.active&&player.cameraMoving)||player.laughSince!=null||kick)scheduleView()
  }
  lens.updateMatrixWorld();
  sampleQuality(lens,moving);
@@ -685,6 +688,7 @@ let beforeFlight=0,drag=null,raf=0,last=0,hasMoved=false;
 const mouse=mouseLook(canvas,()=>!mobile&&model&&camera===fly&&!drag&&!el('cover'),rotateView);
 const movement=['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 function halt({keepPet=false,keepLook=false}={}){
+ car.stop();
  if(!keepPet)petting.stop();
  drawLive?.cancelKick?.();
  if(!keepLook)mouse.release();
@@ -712,7 +716,7 @@ exam=classroomExam({
  position:()=>visit?feet():null,
  pond:{
     get action(){return pond.action},
-    ready:()=>visit&&(!player.m.air||player.m.riding)&&!photo.active&&!petting.active,
+    ready:()=>visit&&!car.active&&(!player.m.air||player.m.riding)&&!photo.active&&!petting.active,
     start(){pond.interact(player,fly);if(player.settling())startMoving()}
  },
  eligible:()=>visit&&!player.m.riding&&!player.m.air&&!photo.active&&!petting.active,
@@ -1064,7 +1068,11 @@ quickStop('archTop','三拱门顶上',()=>{
 });
 // Keep the public menu short without removing deep links or navigation targets.
 if(publicTour){
- const shortcuts=[
+ registerStart('roadGT',()=>startAt(roadStart,roadAim,'东环路 · 试驾起点',starts.get('plaza').dest));
+ for(const [id,[label,u,v,h,sign]] of Object.entries(driveStarts)){
+    registerStart(id,()=>startAt(drivePoint(u,v,h),drivePoint(u,v+sign*12,h+1.1),label,starts.get('atrium').dest))
+ }
+ const shortcuts=[['roadGT','东环路 · 试驾起点'],
     ['gate','南门'],['plaza','胜券广场'],['atrium','三拱内院'],['lookout','天文台'],
     ['football','足球场'],['garden','耕读园'],['dining','一饭堂'],['dorm','宿舍区']
  ];
@@ -1245,6 +1253,7 @@ function walkHud(){
 }
 function endWalk(){
  if(!visit)return;
+ rideRequest++;if(car.active)car.leave();
  pond.reset();
  photo.close(false);
  mobile?.close();
@@ -1384,30 +1393,77 @@ function manualTakeover(){
  if(visit.guide?.cross)contextFor(outside.indoorAt(feet(),visit.core));
  visit.guide=null;visit.gateDemo=false;visit.place='手动步行';walkHud()
 }
-let mountName='broom';
+let mountName='broom',rideRequest=0;
+const car=driving(scene,()=>scheduleView(),startMoving);
+const initialDrive=document.body.dataset.live==='2'&&(location.hash==='#drive'||Object.hasOwn(driveStarts,location.hash.slice(1)));
+const roadStart=[-13.63,-235,.21],roadAim=[-13.32,-155,1.21];
+for(const [id,[label]] of Object.entries(driveStarts))el('gtRoute').add(new Option(label,id));
+el('gtRoute').onchange=e=>{
+  const id=e.target.value;e.target.selectedIndex=0;e.target.blur();
+  if(id){teleport(id);toggleBroom()}
+};
+function resetDrive(){
+  teleport(Object.hasOwn(driveStarts,lastJump)?lastJump:'roadGT');
+  if(mountName==='gt')toggleBroom()
+}
+function leaveCar(){
+  halt();car.leave();broomUI(false);
+  fly.rotation.set(-.08,car.motor.yaw+Math.PI,0,'YXZ');
+  walkPosition(feet());walkHud();redraw();startMoving()
+}
+el('gtExit').onclick=()=>toggleBroom();
+el('gtView').onclick=()=>perspective();
+el('gtChat').onclick=()=>el('chatBtn').click();
+el('gtLook').onclick=()=>el('lookBtn').click();
+el('gtTools').addEventListener('click',e=>e.target.closest('button')?.blur());
+el('gtReset').onclick=()=>resetDrive();
 const broomGraphic=el('broom').querySelector('svg').outerHTML;
 const featherGraphic='<svg width="23" height="23" viewBox="0 0 32 32" aria-hidden="true"><path fill="#55dfa9" d="M9 24C1 16 11 2 24 2Q31 2 29 11C26 23 18 29 9 24Z"/><path fill="#36babc" d="M9 24Q13 13 28 4Q24 21 9 24Z"/><path d="M3 30Q10 22 20 13" stroke="#ffe19b" stroke-width="2.3" stroke-linecap="round"/><ellipse cx="20" cy="12" rx="6" ry="8" transform="rotate(42 20 12)" fill="#ffcf60"/><circle cx="20" cy="12" r="5" fill="#168ec8"/><circle cx="20" cy="12" r="3" fill="#153575"/><circle cx="21" cy="11" r="1" fill="white"/></svg>';
-function mountLabel(){return mountName==='peacock'?'孔雀':'扫帚'}
+function mountLabel(){return mountName==='gt'?'欧陆 GT':mountName==='peacock'?'孔雀':'扫帚'}
 function setMount(next){
+ if(mountName!==next){
+    rideRequest++;
+    if(car.active)leaveCar();
+    else if(next==='gt'&&player?.m.riding){
+       halt();player.motor.ride(false);startMoving()
+    }
+ }
  mountName=next;
  broomUI(!!player?.m.riding)
 }
 function broomUI(on){
+ laughter.setRiding(on);
  document.body.classList.toggle('riding',on);
  toggle('broom',on);
  const b=el('broom');
  if(b.dataset.mount!==mountName){
     b.dataset.mount=mountName;
-    b.querySelector('svg').outerHTML=mountName==='peacock'?featherGraphic:broomGraphic
+    b.querySelector('svg').outerHTML=mountName==='gt'?carIcon:mountName==='peacock'?featherGraphic:broomGraphic
  }
- b.querySelector('span').textContent=on?'收起':mountLabel();
- b.title=(on?'收起':'骑上')+mountLabel()+' (F)';
- b.setAttribute('aria-label',(on?'收起':'骑上')+mountLabel());
+ b.querySelector('span').textContent=mountName==='gt'?(on?'下车':'上车'):on?'收起':mountLabel();
+ b.title=mountName==='gt'?(on?'下车 (F)':'驾驶欧陆 GT (F)'):(on?'收起':'骑上')+mountLabel()+' (F)';
+ b.setAttribute('aria-label',b.title);
  if(mobile)el('touchStick').querySelector('span').textContent=on?'加速':'奔跑'
 }
-function toggleBroom(){
+async function toggleBroom(){
  if(petting.active||pond.locked)return;
  if(!visit||el('cover')||document.querySelector('dialog[open]'))return;
+ if(car.active){leaveCar();return}
+ if(mountName==='gt'){
+    if(player.m.air||visit.core){car.tell('请在室外平地上车，或从快速传送选择试驾起点');return}
+    const ticket=++rideRequest;
+    if(!car.ready){
+       car.tell('正在准备欧陆 GT…');
+       await car.prepare();
+       if(!car.ready||ticket!==rideRequest||!visit||player.m.air||photo.active||visit.core||document.querySelector('dialog[open]'))return
+    }
+    halt();mobile?.close();showNav(false);
+    const heading=fly.rotation.y+Math.PI;
+    if(!car.enter(player,heading)){
+       car.tell('此处空间不足，请到宽阔校道或从快速传送选择试驾起点');return
+    }
+    manualTakeover();broomUI(true);redraw();startMoving();return
+ }
  const on=!player.m.riding;
  laughter.release();drawLive?.cancelKick?.();
  held.delete('KeyE');held.delete('Space');
@@ -1421,10 +1477,10 @@ function toggleBroom(){
 }
 el('broom').onclick=()=>{el('broom').blur();toggleBroom()};
 const laughter=laughControl(
- ()=>!!visit&&!petting.active&&!pond.locked&&!exam.sheet.open&&!photo.active&&!player.m.riding&&!player.m.air&&!document.hidden&&!el('cover')&&!el('rotateTip')?.matches(':not([hidden])'),
+ ()=>!!visit&&!petting.active&&!pond.locked&&(player.m.riding||!player.m.air)&&!document.hidden&&!photo.active&&!document.querySelector('dialog[open],#liveCard:not([hidden]),#touchMenu:not([hidden])')&&!el('cover')&&!el('rotateTip')?.matches(':not([hidden])'),
  on=>{
     if(!player)return;
-    if(on){
+    if(on&&!player.m.riding){
        if(visit.guide)manualTakeover();
        held.clear();pad.clear();mobile?.center()
     }
@@ -1439,19 +1495,20 @@ function jump(){
  manualTakeover();player.jump();startMoving()
 }
 function restart(){
+ if(car.active){resetDrive();return}
  if(petting.active)return;
  if(!visit)return;
  teleport(lastJump)
 }
-function turnCamera(){
- if(!visit)return;
- if(visit.guide)manualTakeover();
- player.front(fly);drawMap(true);redraw()
+// The plaza opens facing the character once its spawn yaw is known.
+function framePlaza(){
+ fly.rotation.y=player.root.rotation.y+.42;
+ drawMap(true);redraw()
 }
 el('jump').onpointerdown=e=>{if(e.button===0){e.preventDefault();jump()}};
 el('jump').onclick=e=>{if(!e.detail)jump()};
-el('turnCamera').onclick=turnCamera;
 function perspective(){
+ if(car.active){car.toggle();return}
  if(!visit)return;
  player.toggleView();redraw();
  mobile?.announce(player.first?'第一人称':'第三人称')
@@ -1573,6 +1630,15 @@ function tick(now){
  if(analog){delta.x=stick.x;delta.z=stick.z}
  if(stick?.y)delta.y=stick.y;
  if(visit){
+   if(car.active){
+     const gas=analog?-stick.z*stick.power:-delta.z;
+     const steer=analog?-stick.x*Math.min(1,stick.power*1.65):-delta.x;
+     car.step(dt,gas,steer,pressed('Space'),shifted()||analog&&mobile.boost(now)>.8);
+     fly.rotation.y=car.motor.yaw+Math.PI;
+     walkPosition(feet());redraw(true);
+     if(!raf&&(car.moving||analog||movement.some(k=>held.has(k))))raf=requestAnimationFrame(tick);
+     return
+   }
    delta.y=0;
    if(pond.locked){
      redraw();
@@ -1634,18 +1700,20 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('keydown',e=>{
  if(festival.open||exam.sheet.open||!model||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]')||e.isComposing)return;
+ if(car.active&&el('liveCard')?.hidden===false&&e.code!=='Escape')return;
+ if(car.active&&e.code==='Escape'){e.preventDefault();if(el('liveCard')?.hidden===false)el('closeLive').click();else leaveCar();return}
+ if(car.active&&['KeyC','KeyE','KeyQ'].includes(e.code))return;
  if(visit&&e.code==='KeyI'&&!e.repeat){e.preventDefault();photo.open();return}
  if((pond.locked||petting.active)&&(movement.includes(e.code)||['Space','KeyR','KeyF'].includes(e.code))){e.preventDefault();return}
  if(visit&&player.m.riding&&(e.code==='Space'||e.code==='KeyE')){
     e.preventDefault();held.add(e.code);startMoving();return
  }
- if(visit&&e.code==='KeyE'){laughter.key(e);return}
- if(visit&&['Space','KeyR','KeyV'].includes(e.code)){
+ if(visit&&(e.code==='KeyE'||e.code==='KeyV')){laughter.key(e);return}
+ if(visit&&['Space','KeyR'].includes(e.code)){
     e.preventDefault();
     if(!e.repeat){
        if(e.code==='Space')jump();
        if(e.code==='KeyR')restart();
-       if(e.code==='KeyV')turnCamera()
     }
     return
  }
@@ -1691,6 +1759,7 @@ canvas.addEventListener('pointermove',e=>{
  }else rotateView(dx,dy)
 });
 function rotateView(dx,dy){
+ if(car.active){car.rotate(dx*.004,dy*.004);return}
  if(camera!==fly)return;
  if(visit&&(visit.guide||visit.place!=='手动步行'))manualTakeover();
  noteTurn(Math.hypot(dx,dy)*.004);
@@ -1709,6 +1778,7 @@ canvas.addEventListener('wheel',e=>{
  if(camera!==fly||e.ctrlKey)return;
  e.preventDefault();
  const lines=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
+ if(car.active){car.zoom(lines);return}
  if(visit){player.zoomBy(walk.clamp(lines,-350,350));scheduleView();return}
  fly.translateZ(T.MathUtils.clamp(lines,-240,240)*T.MathUtils.clamp(fly.position.y*.0012,.022,.58));
  updateFlight(true,true)
@@ -1749,6 +1819,13 @@ async function start(){
  scene.add(s);webgl.shadowMap.needsUpdate=true;inLayout=true;size();
  function openPreset(){
  const key=location.hash.slice(1)||document.body.dataset.start;
+ if(document.body.dataset.live==='2'&&(key==='drive'||key==='roadGT'||Object.hasOwn(driveStarts,key))){
+    teleport(Object.hasOwn(driveStarts,key)?key:'roadGT');
+    if(!inLayout&&key!=='roadGT'){
+       document.querySelector('#mountChoices [data-mount=gt]')?.click();toggleBroom()
+    }
+    return
+ }
  if(key==='pondFish'||key==='exam'||Object.hasOwn(catStops,key)||Object.hasOwn(houdeStops,key)||artsStops.some(([id])=>id===key)||['newyear','newyearSpring','christmas','lookout','badminton','archTop','palmStair','palmTop','plazaLink','westClass1','westClass2','westClass3','eastRoom1','eastRoom2','eastRoom3'].includes(key)){teleport(key);return}
  if(document.body.dataset.sport){
     if(['football','practiceBlue','practiceOrange'].includes(key)){teleport(key);return}
@@ -1777,7 +1854,7 @@ async function start(){
     // The seasonal skin does not change the standard third-person spawn.
     teleport('plaza');player.reset();
     fly.rotation.set(.08,Math.PI-.42,0,'YXZ');
-    if(!inLayout){redraw();turnCamera();fly.rotation.y+=.42;redraw()}
+    if(!inLayout){redraw();framePlaza()}
     return
  }
  if(location.hash==='#steps'||document.body.dataset.start==='steps'){frame(8);setFlying(true)}
@@ -2193,7 +2270,7 @@ async function start(){
     openPreset()
  });
  if(inLayout){inLayout=false;redraw();
-    if(visit&&(location.hash==='#frog'||(!location.hash&&document.body.dataset.start==='frog'))){turnCamera();fly.rotation.y+=.42;redraw()}
+    if(visit&&(location.hash==='#frog'||(!location.hash&&document.body.dataset.start==='frog')))framePlaza()
  }
  clearTimeout(slowTimer);el('cover').remove()
  if(document.body.dataset.live==='preview'||(document.body.dataset.live==='2'&&/^https?:$/.test(location.protocol))){
@@ -2201,7 +2278,7 @@ async function start(){
        // Keep the original mid-air pause for chat. Only the wardrobe
        // needs the mounted pose to keep animating during a costume change.
        halt();if(tab==='look'&&visit&&player.m.riding)startMoving()
-    },canvas,laughter.setCharacter,setMount)
+    },canvas,laughter.setCharacter,setMount,car)
  }
  if(matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
     mobile=phoneControls({
@@ -2211,12 +2288,14 @@ async function start(){
        look(dx,dy){
           if(visit?.guide)manualTakeover();
           const scale=2.1/Math.max(310,Math.min(innerWidth,innerHeight));
+          if(car.active){car.rotate(dx*scale,dy*scale);return}
           noteTurn(Math.hypot(dx,dy)*scale);
           fly.rotation.y-=dx*scale;
           fly.rotation.x=limitPitch(fly.rotation.x-dy*scale);
           if(visit)scheduleView();else updateFlight(true,true)
        },
        zoom(change){
+          if(car.active){car.zoom(change/.0012);return}
           if(visit){player.zoomBy(change/.0012);scheduleView()}
           else{fly.translateZ(change*Math.max(5,fly.position.y));updateFlight(true,true)}
        }
@@ -2224,6 +2303,11 @@ async function start(){
     exam.onTouch();
     if(visit){showNav(false);walkHud()}
  }
+ if(drawLive){
+    const count=el('unread'),badge=el('gtChat').querySelector('b');
+    new MutationObserver(()=>{badge.textContent=count.textContent}).observe(count,{childList:true,characterData:true,subtree:true})
+ }
+ if(initialDrive)await toggleBroom();
  exam.update();
 }
 const slowTimer=setTimeout(()=>{

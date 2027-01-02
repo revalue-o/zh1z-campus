@@ -219,8 +219,7 @@ body.touchMode.walking #tourBox .tourLegend{display:flex}
  body.touchMode #campusLive #characterLabel{margin-top:0}
 }
 
-/* Broom occupies the third action slot. Keep the vertical controls under
-   the same thumb as laugh and jump, even when the pitch HUD is open. */
+/* While mounted the four controls form a square: climb/stow, voice/descend. */
 #rideKeys{display:none}
 #characterActions #broom,#touchHud #broom{
  display:flex;align-items:center;justify-content:center;gap:4px;color:#fff;
@@ -228,12 +227,12 @@ body.touchMode.walking #tourBox .tourLegend{display:flex}
 }
 #broom kbd{color:#fff7c2}
 #characterActions #broom[aria-pressed=true],#touchHud #broom[aria-pressed=true]{background:linear-gradient(145deg,#8063ae,#44386e)}
-.riding #characterActions :is(#jump,#laugh),.riding .wHelp,
-.riding #touchHud :is(#touchJump,#laugh){display:none!important}
+.riding #characterActions #jump,.riding .wHelp,
+.riding #touchHud #touchJump{display:none!important}
 .riding #rideKeys{display:block;font-size:12px;color:#fff3c1;padding:0 6px;white-space:nowrap}
 #characterActions{white-space:nowrap}
 body.walking #characterActions{left:50%;right:auto;translate:-50% 0}
-@media(max-width:560px){
+@media(max-width:680px){
  body.walking #characterActions{max-width:96vw;flex-wrap:wrap;justify-content:center;width:max-content}
 }
 body.touchMode{
@@ -249,15 +248,16 @@ body.touchMode #pitch #shoot,.touchMode.riding #touchAltitude button{
  flex-direction:column;gap:1px;font-size:13px;touch-action:none;
  box-shadow:0 0 0 4px #12253757,0 5px 16px #001d3450
 }
-body.touchMode #touchHud #laugh,.touchMode.riding #touchAltitude button:first-child{
+body.touchMode #touchHud #laugh{
  right:calc(var(--ax) + var(--gap));bottom:calc(var(--ay) + var(--gap)*.68)
 }
 #touchHud #broom{bottom:calc(var(--ay) + var(--gap));border:2px solid #98f3df}
 #touchHud #broom svg{width:46%;height:46%}
 #touchHud #broom kbd{display:none}
-body.touchMode:has(#pitch:not([hidden])) #touchHud #laugh{
+body.touchMode:not(.riding):has(#pitch:not([hidden])) #touchHud #laugh,.touchMode.riding #touchAltitude button:first-child{
  right:calc(var(--ax) + var(--gap));bottom:calc(var(--ay) + var(--gap))
 }
+body.touchMode.riding #touchHud #laugh{bottom:var(--ay)}
 body.touchMode #pitch #shoot{right:calc(var(--ax) + var(--gap))}
 .touchMode.riding #touchAltitude{display:contents}
 :is(.touchMode.riding #touchAltitude,.touchMode #instantAltitude) button{background:#144c5ce8;color:#fff;border:2px solid #a3eee2;font-size:15px;font-weight:bold}

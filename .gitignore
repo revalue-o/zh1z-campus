@@ -8,6 +8,8 @@ __pycache__/
 *.blend*
 *.glb
 !/assets/tabby/tabby.glb
+!/assets/continental_gt/continental_gt.glb
+!/assets/continental_gt/continental_gt_low.glb
 !/assets/peacock/peacock_mid.glb
 !/assets/peacock/peacock_low.glb
 *.gz

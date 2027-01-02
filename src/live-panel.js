@@ -95,9 +95,10 @@ export function panel(){
  <div class="hint" id="nickHelp" role="status">可用中文、字母、数字和下划线，最多 14 个字</div>
  <div id="wardrobe">
  <label id="characterLabel">角色</label><div id="characterChoices" role="group" aria-labelledby="characterLabel"></div>
- <label id="mountLabel">飞行坐骑</label><div id="mountChoices" role="group" aria-labelledby="mountLabel">
+ <label id="mountLabel">座驾</label><div id="mountChoices" role="group" aria-labelledby="mountLabel">
  <button type="button" data-mount="peacock"><span aria-hidden="true">🦚</span>孔雀</button>
- <button type="button" data-mount="broom"><span aria-hidden="true">🧹</span>扫帚</button></div>
+ <button type="button" data-mount="broom"><span aria-hidden="true">🧹</span>扫帚</button>
+ <button type="button" data-mount="gt"><span aria-hidden="true">🚗</span>欧陆 GT</button></div>
  <label id="dyeLabel">颜色</label><div id="dyes" role="group" aria-labelledby="dyeLabel"></div>
  <label class="winterOption"><input id="winterHat" type="checkbox" checked> 圣诞帽（仅自己可见）</label>
  <label id="kitLabel">校服</label><div id="kits" role="group" aria-labelledby="kitLabel"></div>
@@ -106,7 +107,7 @@ export function panel(){
  <div id="chat" hidden>
  <aside id="chatPin" aria-label="置顶公告">
    <div class="notice">${pinLabel}<span>本地试玩房间 · 再开一个标签页就能测试联机。</span></div>
-   <div class="notice">${pinLabel}<span>按住 E 让奶蛙大笑或让牛来喊妈妈，靠近足球按住 Q 蓄力。</span></div>
+   <div class="notice">${pinLabel}<span>地面按 E、骑乘按 V 触发角色动作。可在「我的角色」里选择欧陆 GT，按 F 上下车。</span></div>
  </aside>
  <div id="messages" role="log" aria-label="聊天记录" tabindex="0"></div>
  <div class="row" id="emotes"></div>

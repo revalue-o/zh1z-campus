@@ -341,7 +341,8 @@ async function main(){
        await p.keyboard.press('f')
      }
      await p.waitForSelector('body.riding',{state:'attached'});
-     assert(await p.isHidden('#laugh'));
+     assert(await p.isVisible('#laugh'));
+     assert.equal(await p.textContent('#laugh kbd'),'V');
      if(mobile)assert(await p.isVisible('#touchAltitude button:first-child'));
      await p.waitForFunction(()=>document.querySelector('#walkState').textContent.includes('孔雀'));
      assert.equal(await p.getAttribute('#broom','data-mount'),'peacock');
@@ -351,7 +352,7 @@ async function main(){
      assert(await p.isVisible('#laugh'));
      assert.equal(await p.locator('#tipCampus,#downloadAssets,#sendIdea').count(),0);
      assert.deepEqual(await p.locator('#warp option').evaluateAll(os=>os.map(o=>o.value).filter(Boolean)),
-       ['gate','plaza','atrium','lookout','football','garden','dining','dorm']);
+       ['roadGT','gate','plaza','atrium','lookout','football','garden','dining','dorm']);
      console.log(mobile?'mobile':'desktop',await p.textContent('#liveCount'))
    }
    const [desktop,phone]=pages;
@@ -373,7 +374,7 @@ async function main(){
    assert.deepEqual(await desktop.locator('#characterChoices button').evaluateAll(bs=>bs.map(b=>b.dataset.character)),['frog','niulai']);
    assert.equal(await desktop.textContent('#dyes [aria-pressed=true]'),'薄荷青');
    assert.equal(await desktop.getAttribute('#kits button[value="8"]','aria-pressed'),'true');
-   for(const mount of ['broom','peacock']){
+   for(const mount of ['broom','gt','peacock']){
      const choice=desktop.locator('#mountChoices [data-mount='+mount+']');
      await Promise.all([seenAppearance(sockets.get(phone),desktopName,'frog',8,mount),choice.click()]);
      assert.equal(await choice.getAttribute('aria-pressed'),'true')
@@ -392,7 +393,8 @@ async function main(){
    assert.equal((await desktop.innerText('#laugh')).replace(/\s/g,''),'按住E喊妈妈');
    await desktop.keyboard.press('f');
    await desktop.waitForSelector('body.riding',{state:'attached'});
-   assert(await desktop.isHidden('#laugh'));
+   assert(await desktop.isVisible('#laugh'));
+   assert.equal(await desktop.textContent('#laugh kbd'),'V');
    await desktop.keyboard.press('f');
    await desktop.waitForFunction(()=>!document.body.classList.contains('riding'));
    await pause(950);

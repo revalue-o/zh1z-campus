@@ -1,3 +1,4 @@
+import {sit} from './drive.js';
 import {mountController} from './ride.js';
 import * as T from 'three';
 import player from './player.json';
@@ -162,6 +163,7 @@ export function createNiulai(compact=false){
        for(const piece of sleeveParts.values())piece.visible=false;
        // The fitted long sleeve replaces the fur-covered arm.
        armMesh.visible=style!=='track';
+       for(const fibres of armMesh.children)fibres.visible=!style;
        if(!style)return;
        if(!sleeveParts.has(style)){
           const cuff=style==='polo'?.425:.079;
@@ -250,35 +252,37 @@ export function createNiulai(compact=false){
  const mount=mountController(root,compact,-.053);
  let wasPetting=false;
  function pose(phase,walk,run,air,velocity,squash,blink=0,voiceTime=-1,kick=null,ride=null,pet=null){
-    if(wasPetting)for(const {arm} of limbs){arm.scale.setScalar(1);arm.rotation.y=0}
-    wasPetting=!!(pet?.bend||pet?.reach);
+    if(wasPetting)for(const {s,arm,wrist} of limbs){
+       arm.scale.setScalar(1);arm.rotation.y=0;wrist.rotation.y=0;wrist.rotation.z=-s*.32
+    }
+    wasPetting=!!(pet?.bend||pet?.reach||pet?.drive);
     root.rotation.set(ride?.pitch||0,0,ride?.bank||0);
     const bird=mount(ride);
+    const calling=voiceTime>=0,t=calling?callTime(voiceTime):0;
+    const reach=smooth(0,.26,t)*(1-smooth(4.02,4.43,t));
+    const open=vowel(t)*(.95+.05*sin(21*t));
     if(ride){
        const {speed,time}=ride,bob=.015*sin(time*3.1),lean=.19+.26*speed;
        body.position.y=.336+bob;
        body.rotation.set(lean,0,0);
        body.scale.setScalar(1);
-       head.rotation.set(-lean*.78,0,0);
-       expression(blink,0,0);
-       // The hooves trail behind the knees. Keep both hands on the shaft
-       // as the torso leans forward and the shoulders move towards the tip.
+       head.rotation.set(-lean*.78-.07*reach-.14*open,0,.035*reach*sin(2*t));
+       expression(blink,open,reach);
+       // One hand stays on the mount as the other comes up to call out.
        for(const {s,leg,knee,ankle,arm,wrist} of limbs){
           leg.scale.y=1;
           leg.position.y=.309+bob;
           leg.rotation.set(bird?-1.02+.13*speed:-.92+.24*speed,0,s*(bird?.84:.39));
           knee.rotation.x=1.52+.19*speed;
           ankle.rotation.set(.12+.18*speed,s*.13,0);
-          arm.rotation.set(-.87-.34*speed-s*.048,0,-s*.94);
-          wrist.rotation.set(.27,0,s*.43)
+          const lift=s>0?reach:0;
+          arm.rotation.set(lerp(-.87-.34*speed-s*.048,-1.84-.13*open,lift),0,-s*(.94-.34*lift));
+          wrist.rotation.set(.27-.91*lift,0,s*(.43-.83*lift))
        }
        if(pet?.fish)fishPose(limbs,pet);
        return
     }
     const cycle=sin(phase),stride=cycle*walk,hop=Number(air);
-    const calling=voiceTime>=0,t=calling?callTime(voiceTime):0;
-    const reach=smooth(0,.26,t)*(1-smooth(4.02,4.43,t));
-    const open=vowel(t)*(.95+.05*sin(21*t));
     body.position.y=.315+.019*abs(stride)+.02*hop-.043*squash-.008*(reach-open);
     body.rotation.set(walk*(.04+.14*run)-.065*open,.085*stride,-.047*stride);
     body.scale.set(1+.035*squash,1-.08*squash,1+.035*squash);
@@ -299,6 +303,7 @@ export function createNiulai(compact=false){
        wrist.rotation.x=.19*s*stride-.64*reach;
        wrist.rotation.z=-s*(.12+.28*reach)
     }
+    if(pet?.drive)sit(body,limbs,head,pet.drive,calling);
     if(kick&&!calling)kickPose(body,limbs,kick);
     if(pet?.fish&&!ride)fishPose(limbs,pet);
     if(pet&&pet.bend)petPose(body,limbs,head,pet)

@@ -115,13 +115,13 @@ def roster():
     rows = [[p.uid, p.name, p.color] for p in players.values()]
     characters = {p.uid: p.character for p in players.values() if p.character != DEFAULT_CHARACTER}
     packet = ["list", rows, LIMIT]
-    birds = {p.uid: p.mount for p in players.values() if p.mount == "peacock"}
-    if outfits or characters or birds:
+    mounts = {p.uid: p.mount for p in players.values() if p.mount != "broom"}
+    if outfits or characters or mounts:
         packet.append(outfits)
-    if characters or birds:
+    if characters or mounts:
         packet.append(characters)
-    if birds:
-        packet.append(birds)
+    if mounts:
+        packet.append(mounts)
     emit(encode(*packet))
 
 
@@ -231,7 +231,7 @@ def move(p, args, now):
     x, y, z, yaw, flags = args
     allowed = (0, 1, 2, 4, 5) if p.football else (0, 1, 2)
     if p.pose_flags:
-        allowed += (9,)  # Riding is airborne and mutually exclusive with laugh and kick.
+        allowed += (9, 11)  # Riding requires air, may include voice, never kick.
     if max(abs(x), abs(z)) > 30000 or not -5000 <= y <= 10000 or abs(yaw) > 3142 or flags not in allowed:
         raise ValueError()
     if p.pose:
@@ -278,7 +278,7 @@ async def handle(ws):
         features = ["football-v1"] if pitch else []
         if conversations:
             features.append("private-v1")
-        emit(encode("self", uid, "pose-v2", "uniform-v1", "outfit-v2", *features, "broom-v1", "characters-v1", "mounts-v1"), [ws])
+        emit(encode("self", uid, "pose-v2", "uniform-v1", "outfit-v2", *features, "broom-v1", "characters-v1", "mounts-v1", "ride-voice-v1", "gt-v1"), [ws])
         roster()
         tokens, stamp = 36, time.monotonic()
         p.received = stamp
@@ -311,7 +311,7 @@ async def handle(ws):
                     continue
                 character = args[3] if len(args) >= 4 else p.character
                 mount = args[4] if len(args) == 5 else p.mount
-                if mount not in ("broom", "peacock"):
+                if mount not in ("broom", "peacock", "gt"):
                     raise ValueError()
                 if not isinstance(character, str) or character not in CHARACTERS:
                     raise ValueError()
@@ -390,7 +390,8 @@ async def main():
                 now = time.monotonic()
                 for ws, player in players.items():
                     if player.pose and player.pose[4] & 6 and now - player.moved > 5:
-                        player.pose = (*player.pose[:4], player.pose[4] & 1)
+                        # Expire transient voice/wind-up only, keeping the mount.
+                        player.pose = (*player.pose[:4], player.pose[4] & ~6)
                     if now - player.received >= 35 and not ws.transport.is_closing():
                         asyncio.create_task(ws.close(1008))
             if tick % 30 == 0:

@@ -1,3 +1,4 @@
+import {traffic} from './traffic.js';
 import * as T from 'three';
 import {createInbox} from './inbox.js';
 import {characterId,characterOptions,createAvatar,defaultCharacter,disposeAppearance} from './characters.js';
@@ -29,20 +30,21 @@ function badge(){
  }}
 }
 
-export function startLive(scene,walking,getPlayer,refresh,halt,canvas,setActionCharacter,setMount){
- let field,crowd;
+export function startLive(scene,walking,getPlayer,refresh,halt,canvas,setActionCharacter,setMount,car){
+ let field,crowd,gtSupport=false;
+ const cars=traffic(scene,refresh,badge,applyLook);
  const box=panel(),$=id=>document.getElementById(id);
  const card=$('liveCard'),people=new Map(),muted=new Set(),characters=new Map();
  const nearby=nearbyLaughs($('nearbyLaughs'),refresh);
- let capacity=null,brooms=false,poseFlags=false,uniforms=false,splitLook=false,characterLook=false,mountLook=false;
+ let capacity=null,brooms=false,rideVoice=false,poseFlags=false,uniforms=false,splitLook=false,characterLook=false,mountLook=false;
  const frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere();
  function inView(point,here){
     const d=point.distanceTo(here);
     if(d>=(field?.active()?85:75))return false;
-    if(d<2)return true;
+    if(d<4)return true;
     // Include the floating name and a margin for the next interpolation step.
     bounds.center.copy(point);bounds.center.y+=.9;
-    bounds.radius=d<36?Math.max(1.5,d*.16):1.5;
+    bounds.radius=d<36?Math.max(2.8,d*.16):1.5;
     return frustum.intersectsSphere(bounds)
  }
  const random=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
@@ -58,8 +60,9 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas,setActionC
  const mounts={frog:'peacock',niulai:'broom'};
  for(const key of characterOptions.keys()){
     const m=saved.mounts?.[key];
-    if(m==='peacock'||m==='broom')mounts[key]=m
+    if(m==='peacock'||m==='broom'||m==='gt')mounts[key]=m
  }
+ if(/^#(?:drive|gt(?:Gym)?(?:Up|Down))$/.test(location.hash))mounts[character]='gt';
  const validColor=value=>Number.isInteger(value)&&!!colors[value];
  // Keep the original palette slot for existing saves. Characters with a
  // signature colour remember their own dye.
@@ -128,7 +131,7 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas,setActionC
     return false
  }
  function sendLook(){
-    if(mountLook)send('look',name,color,kit,character,mounts[character]);
+    if(mountLook)send('look',name,color,kit,character,!gtSupport&&mounts[character]==='gt'?'broom':mounts[character]);
     else if(characterLook)send('look',name,color,kit,character);
     else if(splitLook)send('look',name,color,kit);
     else send('look',name,uniforms&&kit?kit:color)
@@ -266,7 +269,9 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas,setActionC
     }
     if(op==='miss'){field?.miss();return}
     if(op==='self'){
+       gtSupport=features.includes('gt-v1');
        brooms=features.includes('broom-v1');
+       rideVoice=features.includes('ride-voice-v1');
        if(features.includes('private-v1'))inbox.start();
        if(features.includes('football-v1')&&document.body.dataset.sport){
           field??=football(scene,getPlayer,send,refresh,canvas);
@@ -274,7 +279,7 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas,setActionC
        }
        id=a;poseFlags=b==='pose-v2';uniforms=c==='uniform-v1';splitLook=d==='outfit-v2';
        mountLook=features.includes('mounts-v1');characterLook=features.includes('characters-v1');attempts=0;
-       if(!editTimer&&((mountLook&&mounts[character]==='peacock')||(uniforms&&kit)||(characterLook&&character!==defaultCharacter)))sendLook();
+       if(!editTimer&&((mountLook&&mounts[character]!=='broom')||(uniforms&&kit)||(characterLook&&character!==defaultCharacter)))sendLook();
        return
     }
     if(op==='list'){
@@ -284,7 +289,7 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas,setActionC
        for(const [key,n,k] of a){
           const p=people.get(key)||{};
           p.name=n;p.color=k;p.kit=kits.has(c?.[key])?c[key]:0;p.character=characterId(d?.[key]);
-          p.mount=features[0]?.[key]==='peacock'?'peacock':'broom';people.set(key,p);
+          p.mount=features[0]?.[key]??'broom';people.set(key,p);
           if(key===id&&n!==name&&!editTimer){
              name=n;hint('昵称重复，已分配 '+n,true);look()
           }
@@ -353,8 +358,15 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas,setActionC
     const {root,m,laughSince}=getPlayer();
     // Let the room receive a pending character change before its voice flag.
     if(laughSince!=null&&editTimer&&characterLook&&people.get(id)?.character!==character)return;
-    const flags=m.riding?(brooms?9:1):poseFlags&&laughSince!=null?2:(m.air?1:0)|(field?.charging()?4:0);
-    const pose=[...root.position.toArray().map(x=>Math.round(x*50)),Math.round(T.MathUtils.euclideanModulo(root.rotation.y+Math.PI,Math.PI*2)*1000-Math.PI*1000),flags];
+    // Older relays reject the combined riding + voice flag. Keep flying there.
+    const voice=poseFlags&&laughSince!=null;
+    const flags=m.riding
+       ?(brooms?9|(rideVoice&&voice?2:0):1)
+       :voice?2:(m.air?1:0)|(field?.charging()?4:0);
+    // Position packets track the chassis, not the offset driver's seat.
+    const centre=car.active?car.vehicle.position:root.position;
+    const yaw=car.active?car.motor.yaw:root.rotation.y;
+    const pose=[...centre.toArray().map(x=>Math.round(x*50)),Math.round(T.MathUtils.euclideanModulo(yaw+Math.PI,Math.PI*2)*1000-Math.PI*1000),flags];
     const key=pose.join(',');
     // Two quick warps can land in the relay's 1 s teleport cooldown. Retry
     // while the local pitch subscription and our position disagree.
@@ -402,6 +414,7 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas,setActionC
     const here=walking()?player.root.position:null;
     nearby.mix(people,muted,id,here?player:null,now);
     field?.draw(here,now,dt,night);
+    cars.start();
     for(const o of characters.values())o.group.visible=false;
     if(!here||photo?.hideOthers){crowd?.hide();return}
     const lens=photo?.camera??player.camera;
@@ -432,6 +445,11 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas,setActionC
     const places=[];
     let slot=0,rank=0,created=0;
     for(const [key,p] of near){
+       if(p.riding&&p.mount==='gt'){
+          cars.add(p,lens,now,dt,night,muted.has(key),photo);
+          continue
+       }
+       p.carPosition=null;
        let o=characters.get(key);
        const detailed=!onPitch||(rank++<crowd.detailed&&p.metric<22*22);
        if(o)o.detailed=detailed;
@@ -513,6 +531,7 @@ export function startLive(scene,walking,getPlayer,refresh,halt,canvas,setActionC
        label.sprite.visible=!photo?.hideIds&&distance<36;
        label.sprite.scale.set(1.5,.235,1).multiplyScalar(Math.max(1,distance/5.5))
     }
+    cars.finish();
     if(onPitch){
        crowd.finish();
        for(const [key,o] of characters)if(!o.group.visible&&now-o.lastDraw>4000)remove(key)
